@@ -1,13 +1,5 @@
 import { useState } from "react";
-import {
-  Recycle,
-  UserRound,
-  LogOut,
-  LockKeyhole,
-  ShoppingBag,
-  X,
-  CheckCircle2,
-} from "lucide-react";
+import { Recycle, LogOut, X, CheckCircle2 } from "lucide-react";
 import Catalog from "../../paginas/Tienda";
 import Button from "../atomos/Boton";
 import Modal from "../organismos/Modal";
@@ -17,26 +9,31 @@ import PurchaseHistory from "../organismos/HistorialCompras";
 export default function CustomerStorefront({ user, onAccess, onLogout }) {
   const [history, setHistory] = useState(false);
   const [message, setMessage] = useState("");
+  const [carritoAbierto, abrirCarrito] = useState(false);
+  const [cantidadCarrito, actualizarCantidad] = useState(0);
   return (
     <div className="storefront">
       <header className="store-header">
+        <nav className="store-nav-left" aria-label="Información de tienda">
+          <a href="#tienda">Tienda</a>
+          <a href="#programa-circular">Plan canje</a>
+          {!user && (
+            <button onClick={() => onAccess("staff")}>Acceso avanzado</button>
+          )}
+        </nav>
         <a className="store-brand" href="#tienda">
           <span>
             <Recycle size={25} />
           </span>
           <strong>
-            BabyTech<small>by EcoRAEE</small>
+            Baby<span className="marca-color">Tech</span>
+            <small>by EcoRAEE</small>
           </strong>
         </a>
-        <nav aria-label="Navegación de tienda">
+        <nav className="store-nav-right" aria-label="Navegación de tienda">
           {user ? (
             <>
-              <span className="store-greeting">
-                <UserRound size={16} /> Hola, {user.name.split(" ")[0]}
-              </span>
-              <Button variant="secondary" onClick={() => setHistory(true)}>
-                <ShoppingBag size={16} /> Mis compras
-              </Button>
+              <button onClick={() => setHistory(true)}>Mi cuenta</button>
               <Button
                 variant="ghost"
                 aria-label="Cerrar sesión"
@@ -53,18 +50,17 @@ export default function CustomerStorefront({ user, onAccess, onLogout }) {
             </>
           ) : (
             <>
-              <Button variant="ghost" onClick={() => onAccess("login")}>
-                Iniciar sesión
-              </Button>
-              <Button onClick={() => onAccess("register")}>Regístrate</Button>
-              <button
-                className="advanced-access"
-                onClick={() => onAccess("staff")}
-              >
-                <LockKeyhole size={14} /> Acceso avanzado
-              </button>
+              <button onClick={() => onAccess("login")}>Iniciar sesión</button>
+              <button onClick={() => onAccess("register")}>Regístrate</button>
             </>
           )}
+          <button
+            className="cart-nav-link"
+            onClick={() => abrirCarrito(true)}
+            aria-label={`Abrir carrito con ${cantidadCarrito} productos`}
+          >
+            Carrito ({cantidadCarrito})
+          </button>
         </nav>
       </header>
       <main className="store-main" id="tienda">
@@ -74,8 +70,34 @@ export default function CustomerStorefront({ user, onAccess, onLogout }) {
           notify={setMessage}
           onOrders={() => setHistory(true)}
           onLoginRequired={() => onAccess("register")}
+          cartOpen={carritoAbierto}
+          onCloseCart={() => abrirCarrito(false)}
+          onCartCount={actualizarCantidad}
         />
       </main>
+      <section className="circular-story" id="programa-circular">
+        <span className="eyebrow">UNA SEGUNDA VIDA</span>
+        <h2>
+          Las buenas historias
+          <br />
+          merecen otra vuelta.
+        </h2>
+        <div>
+          <p>
+            ¿Hay un carrito que ya no usas? Con nuestro plan canje podemos
+            recibirlo, evaluar sus piezas y darles un nuevo destino.
+          </p>
+          <p>
+            Los motores útiles vuelven a rodar. Los materiales reciclables se
+            separan. Y cada equipo conserva su historia.
+          </p>
+          {!user && (
+            <button className="text-link" onClick={() => onAccess("register")}>
+              Únete a la próxima aventura ↗
+            </button>
+          )}
+        </div>
+      </section>
       <footer className="store-footer">
         <span>BabyTech & Mobility · Una nueva aventura, una segunda vida.</span>
         <span>Compra en línea · Retiro en tienda o entrega</span>

@@ -44,7 +44,7 @@ export function ClientForm({ initial, onSaved, onCancel }) {
   return (
     <form onSubmit={submit}>
       <p className="form-description">
-        Utiliza información ficticia para la demostración académica.
+        Utiliza información ficticia para explorar la demostración local.
       </p>
       <Field
         label="Nombre del cliente o remitente"

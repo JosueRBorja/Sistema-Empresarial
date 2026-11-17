@@ -1,14 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  CarFront,
-  Bike,
-  Baby,
-  Plus,
-  Search,
-  Leaf,
-  CheckCircle2,
-  ShoppingBag,
-} from "lucide-react";
+import { Plus, Search, Leaf, CheckCircle2, ShoppingBag } from "lucide-react";
 import useResource from "../hooks/usarRecurso";
 import { api } from "../servicios/api";
 import { money } from "../utilidades/dinero";
@@ -18,6 +9,7 @@ import Skeleton from "../componentes/atomos/EsqueletoCarga";
 import EmptyState from "../componentes/moleculas/EstadoVacio";
 import CartPanel from "../componentes/organismos/CarritoCompra";
 import Modal from "../componentes/organismos/Modal";
+import IlustracionProducto from "../componentes/moleculas/IlustracionProducto";
 
 export default function Shop({
   user,
@@ -25,6 +17,9 @@ export default function Shop({
   notify,
   onOrders,
   onLoginRequired,
+  cartOpen,
+  onCloseCart,
+  onCartCount,
 }) {
   const shopper = !user || user.role === "client";
   const {
@@ -43,11 +38,29 @@ export default function Shop({
   const [receipt, setReceipt] = useState(null);
   const [detail, setDetail] = useState(null);
   const attempt = useRef({ signature: "", key: "" });
+  const [carritoInterno, abrirCarritoInterno] = useState(false);
+  const [versionFormulario, reiniciarFormulario] = useState(0);
+  const compraConfirmada = useRef(null);
+  const cerrarCarrito = () => {
+    abrirCarritoInterno(false);
+    onCloseCart?.();
+  };
   useEffect(() => {
     if (shopper) saveCart(cart);
   }, [cart, shopper]);
   const lines = products.filter((p) => cart[p.id] && p.active);
   const total = lines.reduce((sum, p) => sum + p.price_cents * cart[p.id], 0);
+  const cantidad = lines.reduce((sum, p) => sum + cart[p.id], 0);
+  useEffect(() => {
+    onCartCount?.(cantidad);
+  }, [cantidad, onCartCount]);
+  useEffect(() => {
+    if (receipt)
+      compraConfirmada.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+  }, [receipt]);
   function quantity(product, delta) {
     setCart((previous) => ({
       ...previous,
@@ -83,6 +96,8 @@ export default function Shop({
         total,
         credit: values.payment_type === "CREDITO",
       });
+      cerrarCarrito();
+      reiniciarFormulario((version) => version + 1);
       reload();
       if (!shopper) {
         notify(result.message);
@@ -112,15 +127,17 @@ export default function Shop({
     <>
       <section className="shop-banner">
         <div>
-          <span className="eyebrow">BABYTECH & MOBILITY</span>
+          <span className="eyebrow">OBJETOS PARA SUS PRIMERAS AVENTURAS</span>
           <h1>
-            Pequeños conductores.
+            Un mundo pequeño.
             <br />
-            Grandes aventuras<span>.</span>
+            <span className="crayon-title">
+              Grandes historias<span>.</span>
+            </span>
           </h1>
           <p>
-            Encuentra su próximo carrito, moto o triciclo. Nuevos y con una
-            segunda vida.
+            Carritos, motos y pequeñas maravillas. Nuevos, recuperados y listos
+            para volver a jugar.
           </p>
           <div className="shop-promises">
             <span>
@@ -131,10 +148,13 @@ export default function Shop({
             </span>
           </div>
         </div>
-        <CarFront className="shop-hero-icon" size={160} strokeWidth={1} />
       </section>
       {receipt && (
-        <section className="purchase-success" role="status">
+        <section
+          className="purchase-success"
+          role="status"
+          ref={compraConfirmada}
+        >
           <CheckCircle2 size={28} />
           <div>
             <h2>
@@ -159,6 +179,27 @@ export default function Shop({
       )}
       <div className="shop-layout">
         <section>
+          <div className="filter-tabs shop-categories">
+            <button
+              className={!category ? "selected" : ""}
+              onClick={() => setCategory("")}
+            >
+              Todos
+            </button>
+            {[
+              ...new Set(
+                products.filter((p) => p.active).map((p) => p.category),
+              ),
+            ].map((c) => (
+              <button
+                key={c}
+                className={category === c ? "selected" : ""}
+                onClick={() => setCategory(c)}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
           <div className="shop-toolbar">
             <div className="search-box">
               <Search size={17} />
@@ -188,26 +229,17 @@ export default function Shop({
               <option value="high">Mayor precio</option>
             </select>
           </div>
-          <div className="filter-tabs shop-categories">
-            <button
-              className={!category ? "selected" : ""}
-              onClick={() => setCategory("")}
-            >
-              Todos
-            </button>
-            {[
-              ...new Set(
-                products.filter((p) => p.active).map((p) => p.category),
-              ),
-            ].map((c) => (
+          <div className="gallery-caption">
+            <span>{list.length} objetos para descubrir</span>
+            {!shopper && (
               <button
-                key={c}
-                className={category === c ? "selected" : ""}
-                onClick={() => setCategory(c)}
+                className="text-link"
+                onClick={() => abrirCarritoInterno(true)}
               >
-                {c}
+                Abrir carrito ({cantidad})
               </button>
-            ))}
+            )}
+            <span>Para jugar. Para durar.</span>
           </div>
           {loading ? (
             <Skeleton />
@@ -219,12 +251,6 @@ export default function Shop({
           ) : (
             <div className="product-grid">
               {list.map((p, i) => {
-                const Icon =
-                  p.category === "Confort"
-                    ? Baby
-                    : ["Motos", "Triciclos"].includes(p.category)
-                      ? Bike
-                      : CarFront;
                 return (
                   <article className="product-card" key={p.id}>
                     <button
@@ -232,13 +258,7 @@ export default function Shop({
                       aria-label={`Ver detalles de ${p.name}`}
                       onClick={() => setDetail(p)}
                     >
-                      <span>
-                        {p.condition === "REACONDICIONADO"
-                          ? "SEGUNDA VIDA"
-                          : p.category.toUpperCase()}
-                      </span>
-                      <Icon size={100} strokeWidth={1.2} />
-                      <small>Ver producto</small>
+                      <IlustracionProducto producto={p} />
                     </button>
                     <div className="product-info">
                       <span className="eyebrow">
@@ -251,7 +271,9 @@ export default function Shop({
                       <div className="product-price">
                         <strong>{money(p.price_cents)}</strong>
                         <span>
-                          {p.stock ? `${p.stock} disponibles` : "Agotado"}
+                          {p.stock
+                            ? `${p.stock} ${p.stock === 1 ? "disponible" : "disponibles"}`
+                            : "Agotado"}
                         </span>
                       </div>
                       <Button
@@ -279,7 +301,14 @@ export default function Shop({
             />
           )}
         </section>
+      </div>
+      <Modal
+        title="Tu carrito"
+        onClose={cerrarCarrito}
+        open={cartOpen ?? carritoInterno}
+      >
         <CartPanel
+          key={versionFormulario}
           user={user}
           clients={clients}
           lines={lines}
@@ -292,10 +321,11 @@ export default function Shop({
           onCheckout={checkout}
           onLoginRequired={onLoginRequired}
         />
-      </div>
+      </Modal>
       {detail && (
         <Modal title={detail.name} onClose={() => setDetail(null)}>
           <div className="product-detail">
+            <IlustracionProducto producto={detail} />
             <span className="badge">
               {detail.condition === "NUEVO" ? "Nuevo" : "Reacondicionado"}
             </span>

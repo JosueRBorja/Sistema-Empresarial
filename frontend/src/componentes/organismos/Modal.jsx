@@ -2,13 +2,14 @@ import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import Button from "../atomos/Boton";
 
-export default function Modal({ title, children, onClose }) {
+export default function Modal({ title, children, onClose, open = true }) {
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
-    dialog.showModal();
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
     return () => dialog.close();
-  }, []);
+  }, [open]);
   return (
     <dialog ref={ref} className="modal" onCancel={onClose}>
       <div className="modal-heading">

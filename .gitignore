@@ -7,3 +7,18 @@ backend/data/
 backend/uploads/
 *.log
 .env
+.env.*
+!.env.example
+
+# Datos privados y archivos generados localmente.
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+/tmp/
+
+# Material de estudio y documentación conservados únicamente en esta computadora.
+/entregables_sqlserver/
+/docs/
+/Screenshot*.png
+/CanchaLibre-arquitectura-AWS*.png

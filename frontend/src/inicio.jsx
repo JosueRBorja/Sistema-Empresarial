@@ -4,6 +4,10 @@ import App from "./Aplicacion";
 import "./estilos.css";
 import "./negocio.css";
 import "./tienda.css";
+import "@fontsource/inter/latin-400.css";
+import "@fontsource/inter/latin-500.css";
+import "./tema-galeria.css";
+import "./tema-crayones.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

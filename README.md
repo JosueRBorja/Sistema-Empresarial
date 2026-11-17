@@ -1,6 +1,21 @@
-# EcoRAEE Cloud · Parte II
+# EcoRAEE Cloud
 
-Aplicación local para BabyTech & Mobility: tienda de clientes separada del panel del personal, ventas, créditos, cuotas, inventario, fabricación y trazabilidad RAEE.
+Proyecto personal de una aplicación de comercio y economía circular. Integra una tienda para clientes y un panel por departamentos con ventas, créditos, cuotas, inventario, fabricación y trazabilidad de residuos de aparatos eléctricos y electrónicos (RAEE).
+
+El escenario de demostración utiliza BabyTech & Mobility, una empresa ficticia de artículos eléctricos infantiles. La interfaz combina un catálogo ilustrado con una paleta de papel crema y colores tipo crayón. Todo funciona localmente.
+
+## Tecnologías
+
+- React 19 y Vite para el frontend, con componentes organizados mediante Atomic Design.
+- FastAPI y Python para la API, las validaciones y las reglas de negocio.
+- SQLite para la persistencia y archivos locales para las evidencias.
+- CSS, ilustraciones SVG y tipografía Inter empaquetada con el frontend.
+
+## Versión conservada
+
+La etiqueta `v0.1.0-personal` conserva esta versión funcional con la tienda, el panel de departamentos y el diseño de crayones. Permite recuperar este estado independientemente de los cambios posteriores en la rama principal del repositorio.
+
+Los documentos de estudio, los informes y las pruebas manuales locales no forman parte de esta publicación. El repositorio contiene el código necesario para instalar, ejecutar y probar la aplicación.
 
 ## Ejecutar en Windows
 
@@ -15,7 +30,7 @@ API y documentación interactiva: **http://127.0.0.1:8000/docs**. Estado: **http
 
 ## Cuentas para explorar
 
-La página inicial es una tienda pública. Puedes ver productos, filtrarlos y armar el carrito sin cuenta. Usa **Regístrate** para crear una cuenta cliente con nombre, correo y contraseña (mínimo ocho caracteres). El carrito se conserva al registrarte o iniciar sesión. No hay verificación de correo ni envío de emails en esta práctica local.
+La página inicial es una tienda pública. Puedes ver productos, filtrarlos y armar el carrito sin cuenta. Usa **Regístrate** para crear una cuenta cliente con nombre, correo y contraseña (mínimo ocho caracteres). El carrito se conserva al registrarte o iniciar sesión. No hay verificación de correo ni envío de emails en esta demostración local.
 
 El botón **Acceso avanzado** es para el personal: correo y contraseña asignados por administración. No se muestran credenciales ni botones para elegir un rol en la página pública. Para probar los perfiles ya existentes, usa estas cuentas ficticias con la contraseña **`Demo12345!`**:
 
@@ -46,7 +61,7 @@ npm run dev
 
 Para detenerlos, usa Ctrl+C en cada terminal. Si un puerto está ocupado, detén la otra instancia antes de iniciar. El frontend espera la API en 8000 mediante el proxy de Vite.
 
-## Organización para aprender
+## Organización del código
 
 ```text
 frontend/src/
@@ -63,6 +78,8 @@ frontend/src/
   estilos.css              Estilos generales
   negocio.css              Estilos de departamentos
   tienda.css               Estilos de la tienda y el carrito
+  tema-galeria.css         Tema visual: gris, negro y amarillo, inspirado en Woset
+  tema-crayones.css        Revisión de color: papel crema y acentos tipo crayón
 backend/app/
   principal.py             Crea FastAPI y registra rutas y errores
   main.py                  Entrada compatible con el comando de arranque
@@ -77,12 +94,13 @@ backend/app/
 backend/tests/             Pruebas con almacenamiento temporal
 database/esquema.sql       Tablas de recepción y trazabilidad
 database/negocio.sql       Tablas comerciales y de seguridad
-docs/                     Guías, modelo y guion de demostración
 ```
 
-Atomic Design organiza las piezas de la interfaz por composición. `componentes/plantillas/PlantillaTienda.jsx` compone la tienda y `Aplicacion.jsx` organiza el panel del personal. Las páginas utilizan átomos, moléculas y organismos compartidos. El código usa funciones, hooks básicos y SQL parametrizado, sin gestores de estado adicionales. Consulta `docs/GUIA_ARCHIVOS.md` para explicar cada archivo.
+Atomic Design organiza las piezas de la interfaz por composición. `componentes/plantillas/PlantillaTienda.jsx` compone la tienda y `Aplicacion.jsx` organiza el panel del personal. Las páginas utilizan átomos, moléculas y organismos compartidos. El código usa funciones, hooks básicos y SQL parametrizado, sin gestores de estado adicionales.
 
 Puedes mantener el formato legible del frontend ejecutando `npm run format` dentro de `frontend`.
+
+La fuente Inter se empaqueta localmente y los productos usan ilustraciones SVG del propio proyecto. El carrito se abre desde la cabecera en una ventana. `tema-galeria.css` define la estructura visual y `tema-crayones.css` añade la paleta de colores y las texturas.
 
 ## Qué puedes probar
 
@@ -112,9 +130,9 @@ Puedes mantener el formato legible del frontend ejecutando `npm run format` dent
 
 ## Datos y persistencia
 
-Se usa **SQLite**, un motor de base de datos relacional local. No necesitas instalar PostgreSQL para este boceto. La base se crea en `backend/data/ecoraee.db`; las evidencias están en `backend/uploads`. Se insertan dos generadores, dos equipos RAEE, seis usuarios y cinco productos ficticios al inicializar. Los datos se conservan al reiniciar. La ampliación crea tablas adicionales y conserva las recepciones anteriores. Para respaldar la demo, detén el backend y copia ambas carpetas juntas.
+Se usa **SQLite**, un motor de base de datos relacional local. No necesitas instalar PostgreSQL para este prototipo. La base se crea en `backend/data/ecoraee.db`; las evidencias están en `backend/uploads`. Se insertan dos generadores, dos equipos RAEE, seis usuarios y cinco productos ficticios al inicializar. Los datos se conservan al reiniciar. La ampliación crea tablas adicionales y conserva las recepciones anteriores. Para respaldar la demo, detén el backend y copia ambas carpetas juntas.
 
-SQLite cumple la persistencia local de esta entrega. La migración futura a PostgreSQL/RDS requerirá un esquema de migración y adaptar el SQL específico de SQLite; no se presenta como una migración automática. La conexión está centralizada para facilitar ese trabajo.
+SQLite proporciona la persistencia de esta versión. Una migración futura a otro motor requerirá un esquema de migración y adaptar el SQL específico de SQLite. La conexión está centralizada para facilitar ese trabajo.
 
 ## Reglas importantes
 
@@ -126,7 +144,7 @@ Los precios, importes y saldos se almacenan como centavos enteros para evitar er
 
 Los pedidos pendientes **no reservan existencias**. Se verifica el stock nuevamente al confirmar. Si falta un producto, toda la operación hace rollback. No se admiten pagos superiores al saldo ni referencias de recibo duplicadas. Solo las piezas reutilizables, aún sin destino y con evidencia en su expediente, se pueden consumir en un ensamble. Este agrega exactamente una unidad a un producto reacondicionado.
 
-Las contraseñas se guardan con PBKDF2 y salt aleatorio, las sesiones se guardan como hashes y el navegador recibe una cookie HttpOnly con SameSite estricto (duración de ocho horas). Los permisos se validan en el backend. Los responsables de diagnósticos y entregas se toman de la sesión, no de un nombre libre escrito por el usuario. Las evidencias requieren un perfil autorizado, incluso al abrir su URL directamente. Consulta `docs/PERMISOS.md`.
+Las contraseñas se guardan con PBKDF2 y salt aleatorio, las sesiones se guardan como hashes y el navegador recibe una cookie HttpOnly con SameSite estricto (duración de ocho horas). Los permisos se validan en el backend. Los responsables de diagnósticos y entregas se toman de la sesión, no de un nombre libre escrito por el usuario. Las evidencias requieren un perfil autorizado, incluso al abrir su URL directamente.
 
 «Clientes y remitentes» reemplaza el nombre de interfaz «Generadores»: es la ficha de quien compra, de quien entrega un equipo usado o de ambos. El nombre técnico de la tabla `clients` se conserva. Ventas también registra que el cliente recibió su compra, distinguiendo lo pendiente de entrega.
 
@@ -146,6 +164,6 @@ Las nueve pruebas de integración verifican RAEE, permisos, aislamiento entre cl
 
 ## Límites de esta primera versión
 
-Es una aplicación académica de un solo espacio local, con usuarios ficticios y aprobación manual de créditos sin interés. No procesa cobros bancarios, no evalúa solvencia, no calcula impuestos/intereses/mora y no emite comprobantes fiscales. Los precios son importes finales de demostración. El canje registra la entrega física y su trazabilidad; **no descuenta un valor monetario del pedido**. No hay AWS, S3, servicios remotos, lotes logísticos ni algoritmo de flujo máximo. No es una entrega de producción.
+Es un prototipo personal de un solo espacio local, con usuarios ficticios y aprobación manual de créditos sin interés. No procesa cobros bancarios, no evalúa solvencia, no calcula impuestos/intereses/mora y no emite comprobantes fiscales. Los precios son importes finales de demostración. El canje registra la entrega física y su trazabilidad; **no descuenta un valor monetario del pedido**. El almacenamiento y los archivos permanecen en la computadora. No es una versión de producción.
 
 El ensamble representa el consumo de piezas en una unidad, sin recetas ni planificación industrial. Los destinos de residuos se registran como texto y su adecuación debe revisarse por el operador; conviene incorporar después un catálogo de gestores autorizados. No se incluyen recuperación de contraseñas, correo de verificación ni devoluciones/reversos de ventas confirmadas. La entrega a domicilio no calcula costo de transporte. El archivo `.gitignore` excluye base, evidencias, dependencias y entornos.
