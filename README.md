@@ -4,6 +4,22 @@ Proyecto personal de una aplicación de comercio y economía circular. Integra u
 
 El escenario de demostración utiliza BabyTech & Mobility, una empresa ficticia de artículos eléctricos infantiles. La interfaz combina un catálogo ilustrado con una paleta de papel crema y colores tipo crayón. Todo funciona localmente.
 
+## Vista de la aplicación
+
+![Tienda local de EcoRAEE con catálogo ilustrado](docs/imagenes/tienda-local.jpg)
+
+Captura real de la tienda ejecutándose en localhost con una base de demostración independiente. Los productos y la empresa del escenario son ficticios.
+
+## Recorrido entre componentes
+
+```mermaid
+flowchart LR
+    A["Cliente / personal · React"] -->|"HTTP / JSON"| B["API · FastAPI"]
+    B --> C["Reglas y permisos"]
+    C --> D[("SQLite local")]
+    C --> E["Evidencias locales"]
+```
+
 ## Tecnologías
 
 - React 19 y Vite para el frontend, con componentes organizados mediante Atomic Design.
