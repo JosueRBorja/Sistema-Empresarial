@@ -1,4 +1,4 @@
-# EcoRAEE Cloud
+# Sistema Empresarial · EcoRAEE Cloud
 
 Proyecto personal de una aplicación de comercio y economía circular. Integra una tienda para clientes y un panel por departamentos con ventas, créditos, cuotas, inventario, fabricación y trazabilidad de residuos de aparatos eléctricos y electrónicos (RAEE).
 
@@ -117,6 +117,17 @@ Atomic Design organiza las piezas de la interfaz por composición. `componentes/
 Puedes mantener el formato legible del frontend ejecutando `npm run format` dentro de `frontend`.
 
 La fuente Inter se empaqueta localmente y los productos usan ilustraciones SVG del propio proyecto. El carrito se abre desde la cabecera en una ventana. `tema-galeria.css` define la estructura visual y `tema-crayones.css` añade la paleta de colores y las texturas.
+
+## Cómo seguir el código
+
+| Flujo | Archivos para empezar | Qué ocurre |
+| --- | --- | --- |
+| Compra de contado | [Tienda](frontend/src/paginas/Tienda.jsx), [rutas comerciales](backend/app/rutas_negocio.py) y [reglas comerciales](backend/app/servicios_negocio.py) | El checkout crea y confirma el pedido, descuenta existencias y guarda la referencia de demostración. Una clave por intento evita duplicados. |
+| Crédito y cuotas | [Pantalla de ventas y finanzas](frontend/src/paginas/VentasFinanzas.jsx) y [reglas comerciales](backend/app/servicios_negocio.py) | Finanzas decide la solicitud y el plazo. Al aprobar, la API confirma el pedido y genera las cuotas. Los abonos se registran sobre una cuota. |
+| Canje y trazabilidad | [Rutas comerciales](backend/app/rutas_negocio.py), [rutas RAEE](backend/app/rutas.py) y [reglas de trazabilidad](backend/app/servicios.py) | Ventas recibe el equipo vinculado al pedido. El taller registra el diagnóstico y las piezas, y el expediente conserva el historial y los destinos. |
+| Acceso del personal | [Seguridad](backend/app/seguridad.py) y [esquema comercial](database/negocio.sql) | La API comprueba la sesión y el rol antes de ejecutar las operaciones de cada departamento. |
+
+Con el backend iniciado, abre [Swagger UI](http://127.0.0.1:8000/docs) para consultar los parámetros y las respuestas de la API. Para revisar cómo se verifican estos recorridos, empieza con [las pruebas de integración](backend/tests).
 
 ## Qué puedes probar
 
