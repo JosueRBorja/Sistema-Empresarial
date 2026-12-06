@@ -6,6 +6,37 @@ Aplicación local con React, FastAPI y SQLite para vender tecnología, gestionar
 
 ![Pantalla de inicio de AWStore con los filtros del catálogo](docs/captura-awstore.png)
 
+### Programa circular
+
+El cliente solicita la entrega y lleva el equipo a la tienda tras la aprobación de Ventas. El taller lo evalúa y clasifica sus piezas. El historial conserva el destino registrado.
+
+![Programa circular de AWStore con los pasos de entrega en tienda, evaluación y trazabilidad](docs/captura-programa-circular.png)
+
+## Arquitectura
+
+### Entorno local
+
+```mermaid
+flowchart LR
+    Browser["Navegador"] --> Web["Tienda y panel en React"]
+    Web -->|"/api mediante Vite"| API["API REST en FastAPI"]
+    API --> DB[("SQLite")]
+    API --> Files["Fotos y evidencias en archivos locales"]
+```
+
+### Demostración en AWS
+
+```mermaid
+flowchart LR
+    Browser["Navegador"] -->|"HTTPS"| CF["CloudFront"]
+    CF -->|"Archivos de React"| Site["S3 privado para la web"]
+    CF -->|"/api/* y /uploads/*"| API["FastAPI en EC2"]
+    API -->|"Conexión privada"| DB[("RDS PostgreSQL")]
+    API -->|"Rol IAM"| Evidence["S3 privado para evidencias"]
+```
+
+La arquitectura de AWS corresponde al entorno de demostración. Las plantillas y la configuración de PM2 están en la [guía de infraestructura](infrastructure/README.md). Para conocer los flujos y sus componentes, consulta la [documentación de arquitectura](docs/arquitectura.md).
+
 ## Ejecutar en Visual Studio Code (Windows)
 
 Requisitos: Python 3.11+ y Node.js 20.19+ o 22.12+. Abre esta carpeta en VS Code. Si tu terminal ya termina en `Sistema-Empresarial`, no vuelvas a ejecutar `cd Sistema-Empresarial`.
