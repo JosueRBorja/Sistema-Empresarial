@@ -29,6 +29,10 @@ import Products from "./paginas/ProductosInventario";
 import Orders from "./paginas/VentasFinanzas";
 import Users from "./paginas/UsuariosPersonal";
 import { can, pagesByRole, roleLabels } from "./utilidades/permisos";
+import Profile from "./componentes/organismos/Perfil";
+import { ResourcePhoto } from "./componentes/moleculas/IlustracionProducto";
+import Network from "./paginas/RedCircular";
+import { FormRole } from "./utilidades/opcionesFormulario";
 
 const titles = {
   dashboard: "Vista general",
@@ -41,6 +45,15 @@ const titles = {
   products: "Productos e inventario",
   orders: "Pedidos y créditos",
   users: "Usuarios y permisos",
+  network: "Centros y traslados",
+};
+
+const workspaceShortcuts = {
+  admin: [["orders", "Revisar pedidos"], ["users", "Gestionar cuentas"], ["network", "Consultar la red"]],
+  sales: [["catalog", "Abrir catálogo"], ["devices", "Recibir un equipo"], ["clients", "Consultar clientes"]],
+  technician: [["trace", "Abrir expedientes"], ["inventory", "Consultar componentes"]],
+  inventory: [["inventory", "Ver piezas recuperadas"], ["trace", "Revisar destinos"], ["network", "Gestionar traslados"]],
+  finance: [],
 };
 
 export default function App() {
@@ -81,13 +94,13 @@ export default function App() {
   if (error)
     return (
       <main className="connection-error">
-        <h1>No se pudo conectar con EcoRAEE</h1>
+        <h1>No se pudo conectar con AWStore</h1>
         <p>{error}</p>
         <Button onClick={check}>Reintentar</Button>
       </main>
     );
   if (user && user.role !== "client")
-    return <Workspace key={user.id} user={user} onLogout={logout} />;
+    return <FormRole.Provider value={user.role}><Workspace key={user.id} user={user} onLogout={logout} onUserUpdated={setUser} /></FormRole.Provider>;
   if (!user && accessMode)
     return (
       <Access
@@ -106,11 +119,12 @@ export default function App() {
       user={user}
       onAccess={setAccessMode}
       onLogout={logout}
+      onUserUpdated={setUser}
     />
   );
 }
 
-function Workspace({ user, onLogout }) {
+function Workspace({ user, onLogout, onUserUpdated }) {
   const [page, setPage] = useState(pagesByRole[user.role][0]);
   const [devices, setDevices] = useState([]);
   const [clients, setClients] = useState([]);
@@ -189,7 +203,7 @@ function Workspace({ user, onLogout }) {
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumb">
-            Plataforma circular <ChevronRight size={14} />
+            {roleLabels[user.role]} <ChevronRight size={14} aria-hidden="true" />
             <strong>{titles[page]}</strong>
           </div>
           <div className="topbar-right">
@@ -197,13 +211,13 @@ function Workspace({ user, onLogout }) {
               <span className="online-dot" /> Operación local
             </span>
             <span className="topbar-divider" />
-            <span className="avatar">
-              <Leaf size={18} />
-            </span>
+            <button className="profile-trigger workspace-profile" aria-label="Abrir mi perfil" onClick={() => setModal({ type: "profile" })}>
+              <ResourcePhoto record={user} kind="users" className="avatar" />
             <span className="workspace-name">
               {user.name}
-              <small>{roleLabels[user.role]}</small>
+              <small>Mi perfil</small>
             </span>
+            </button>
             <Button
               variant="ghost"
               aria-label="Cerrar sesión"
@@ -242,6 +256,16 @@ function Workspace({ user, onLogout }) {
             </div>
           ) : (
             <>
+              {page === pagesByRole[user.role][0] && workspaceShortcuts[user.role]?.length > 0 && (
+                <nav className="workspace-shortcuts" aria-label="Accesos rápidos">
+                  {workspaceShortcuts[user.role].filter(([target]) => pagesByRole[user.role].includes(target)).map(([target, label]) => (
+                    <Button key={target} type="button" variant="secondary" onClick={() => navigate(target)}>
+                      {label} <ChevronRight size={15} aria-hidden="true" />
+                    </Button>
+                  ))}
+                </nav>
+              )}
+              {page === "network" && <Network user={user} devices={devices} clients={clients} onChanged={load} notify={setToast} />}
               {page === "catalog" && (
                 <Catalog
                   user={user}
@@ -279,6 +303,8 @@ function Workspace({ user, onLogout }) {
                   key={page}
                   devices={devices}
                   workshop={page === "workshop"}
+                  manageCollections={page === "devices" && ["sales", "admin"].includes(user.role)}
+                  onReceived={load}
                   onSelect={select}
                   onCreate={newDevice}
                   onEdit={(record) => setModal({ type: "device", record })}
@@ -313,7 +339,7 @@ function Workspace({ user, onLogout }) {
       {modal && (
         <Modal
           title={
-            modal.type === "delete"
+            modal.type === "profile" ? "Mi perfil" : modal.type === "delete"
               ? "Eliminar registro"
               : modal.type === "client"
                 ? `${modal.record ? "Editar" : "Nuevo"} cliente o remitente`
@@ -323,6 +349,7 @@ function Workspace({ user, onLogout }) {
           }
           onClose={() => !deleting && setModal(null)}
         >
+          {modal.type === "profile" && <Profile user={user} onUpdated={onUserUpdated} />}
           {modal.type === "client" && (
             <ClientForm
               initial={modal.record}

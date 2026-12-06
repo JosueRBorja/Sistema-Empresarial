@@ -1,5 +1,5 @@
 from typing import Literal
-from pydantic import Field
+from pydantic import Field, field_validator
 from .validaciones import Input
 
 
@@ -10,6 +10,13 @@ class ProductInput(Input):
     category: str = Field(min_length=3, max_length=60)
     condition: Literal['NUEVO', 'REACONDICIONADO']
     price_cents: int = Field(gt=0, le=100000000, strict=True)
+    specifications: dict[str, str] | None = None
+    description_edit_reason: str = Field(default='', max_length=250)
+
+    @field_validator('sku')
+    @classmethod
+    def normalized_sku(cls, value):
+        return value.upper()
 
 
 class StockInput(Input):
@@ -27,6 +34,7 @@ class OrderInput(Input):
     payment_type: Literal['CONTADO', 'CREDITO']
     installments: Literal[1, 3, 6, 12] = 1
     tradein_model: str = Field(default='', max_length=150)
+    tradein_discount_cents: int = Field(default=0, ge=0, strict=True)
     items: list[OrderItem] = Field(min_length=1, max_length=30)
     delivery_mode: Literal['RETIRO', 'ENTREGA'] = 'RETIRO'
     delivery_address: str = Field(default='', max_length=250)

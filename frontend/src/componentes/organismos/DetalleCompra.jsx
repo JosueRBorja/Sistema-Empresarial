@@ -150,7 +150,7 @@ export default function OrderDetail({
         <p>
           {order.delivery_mode === "ENTREGA"
             ? `Entrega a domicilio · ${order.delivery_address}`
-            : "Retiro en tienda BabyTech"}
+            : "Retiro en tienda AWStore"}
           {order.contact_phone && ` · Contacto: ${order.contact_phone}`}
         </p>
         {order.delivered_at && (
@@ -190,9 +190,18 @@ export default function OrderDetail({
       </div>
       {order.tradein_model && (
         <p className="tradein-note">
-          Plan canje: <strong>{order.tradein_model}</strong>. Recepción física
-          gestionada por ventas, sin descuento en esta versión.
+          Plan canje <strong>{order.tradein_model}</strong>.{" "}
+          {order.tradein_reward_cents > 0
+            ? `Generó ${money(order.tradein_reward_cents)} de saldo de canje.`
+            : order.tradein_reward_cents === 0
+              ? "El diagnóstico determinó que el equipo no es recuperable."
+              : order.tradein_device_id
+                ? "Equipo recibido. El diagnóstico determinará el valor del canje."
+                : "Pendiente de entrega del equipo a Ventas."}
         </p>
+      )}
+      {order.tradein_discount_cents > 0 && (
+        <p className="tradein-note">Descuento aplicado con saldo de canje <strong>{money(order.tradein_discount_cents)}</strong>.</p>
       )}
       {order.rejection_reason && (
         <p className="error">Motivo de rechazo: {order.rejection_reason}</p>
@@ -268,6 +277,7 @@ export default function OrderDetail({
           {action === "reject" && (
             <Field
               label="Motivo"
+              options={["Documentación incompleta", "Capacidad de pago insuficiente", "Datos de contacto no verificables", "Solicitud cancelada por el cliente", "Incumplimiento de las condiciones de crédito"]}
               as="textarea"
               minLength={5}
               maxLength={250}

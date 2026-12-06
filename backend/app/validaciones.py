@@ -37,3 +37,4 @@ class EvaluationInput(Input):
 class CloseInput(Input):
     destination: str = Field(min_length=3, max_length=150)
     responsible: str = Field(min_length=3, max_length=100)
+    destination_type: Literal['REUTILIZACION', 'REPARACION', 'RECICLAJE', 'DISPOSICION', 'BENEFICIARIO', 'FABRICACION'] = 'RECICLAJE'

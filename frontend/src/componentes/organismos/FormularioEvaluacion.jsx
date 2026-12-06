@@ -6,6 +6,7 @@ import { classifications, statusLabels } from "../../utilidades/formato";
 import { api } from "../../servicios/api";
 import ClassificationGuide from "../moleculas/GuiaClasificacion";
 import { classificationGuide } from "../../utilidades/clasificacion";
+import { componentNames } from "../../utilidades/opcionesFormulario";
 
 const emptyComponent = () => ({
   name: "",
@@ -81,6 +82,7 @@ export default function EvaluationForm({ deviceId, onSaved, user }) {
           <div className="form-grid">
             <Field
               label="Nombre"
+              options={componentNames}
               required
               minLength={2}
               maxLength={80}

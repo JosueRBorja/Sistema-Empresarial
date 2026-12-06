@@ -1,39 +1,44 @@
 import { useState } from "react";
-import { Recycle, LogOut, X, CheckCircle2 } from "lucide-react";
+import { Recycle, LogOut, X, CheckCircle2, ArrowRight, ShoppingBag } from "lucide-react";
 import Catalog from "../../paginas/Tienda";
 import Button from "../atomos/Boton";
 import Modal from "../organismos/Modal";
 import PurchaseHistory from "../organismos/HistorialCompras";
+import Profile from "../organismos/Perfil";
+import { ResourcePhoto } from "../moleculas/IlustracionProducto";
+import Collections from "../organismos/Recolecciones";
 
 // La tienda tiene su propia composición. El menú de departamentos queda para el personal.
-export default function CustomerStorefront({ user, onAccess, onLogout }) {
+export default function CustomerStorefront({ user, onAccess, onLogout, onUserUpdated }) {
+  const [profile, setProfile] = useState(false);
+  const [collection, setCollection] = useState(false);
   const [history, setHistory] = useState(false);
   const [message, setMessage] = useState("");
   const [carritoAbierto, abrirCarrito] = useState(false);
   const [cantidadCarrito, actualizarCantidad] = useState(0);
   return (
     <div className="storefront">
+      <a className="store-skip" href="#productos">Ir a los productos</a>
       <header className="store-header">
         <nav className="store-nav-left" aria-label="Información de tienda">
           <a href="#tienda">Tienda</a>
-          <a href="#programa-circular">Plan canje</a>
-          {!user && (
-            <button onClick={() => onAccess("staff")}>Acceso avanzado</button>
-          )}
+          <a href="#programa-circular">Programa circular</a>
         </nav>
         <a className="store-brand" href="#tienda">
           <span>
             <Recycle size={25} />
           </span>
           <strong>
-            Baby<span className="marca-color">Tech</span>
-            <small>by EcoRAEE</small>
+            AW<span className="marca-color">Store</span>
+            <small>Tecnología circular</small>
           </strong>
         </a>
         <nav className="store-nav-right" aria-label="Navegación de tienda">
           {user ? (
             <>
-              <button onClick={() => setHistory(true)}>Mi cuenta</button>
+              <button onClick={() => setHistory(true)}>Mis compras</button>
+              <button onClick={() => setCollection(true)}>Reciclar equipo</button>
+              <button className="profile-trigger" aria-label="Abrir mi perfil" onClick={() => setProfile(true)}><ResourcePhoto record={user} kind="users" className="avatar" /></button>
               <Button
                 variant="ghost"
                 aria-label="Cerrar sesión"
@@ -59,11 +64,17 @@ export default function CustomerStorefront({ user, onAccess, onLogout }) {
             onClick={() => abrirCarrito(true)}
             aria-label={`Abrir carrito con ${cantidadCarrito} productos`}
           >
-            Carrito ({cantidadCarrito})
+            <ShoppingBag size={17} aria-hidden="true" /> Carrito <span className="store-cart-count">{cantidadCarrito}</span>
           </button>
         </nav>
       </header>
       <main className="store-main" id="tienda">
+        {user && <nav className="customer-shortcuts" aria-label="Acciones de mi cuenta">
+          <strong>Mi cuenta</strong>
+          <Button type="button" variant="secondary" onClick={() => setHistory(true)}>Mis compras</Button>
+          <Button type="button" variant="secondary" onClick={() => setCollection(true)}>Solicitar entrega en tienda</Button>
+          <Button type="button" variant="ghost" onClick={() => setProfile(true)}>Editar perfil</Button>
+        </nav>}
         <Catalog
           user={user}
           clients={[]}
@@ -75,33 +86,33 @@ export default function CustomerStorefront({ user, onAccess, onLogout }) {
           onCartCount={actualizarCantidad}
         />
       </main>
-      <section className="circular-story" id="programa-circular">
-        <span className="eyebrow">UNA SEGUNDA VIDA</span>
-        <h2>
-          Las buenas historias
-          <br />
-          merecen otra vuelta.
-        </h2>
-        <div>
+      <section className="circular-story" id="programa-circular" aria-labelledby="circular-title">
+        <div className="circular-intro">
+          <span className="eyebrow">PROGRAMA CIRCULAR</span>
+          <h2 id="circular-title">Dale una segunda vida a tu equipo</h2>
           <p>
-            ¿Hay un carrito que ya no usas? Con nuestro plan canje podemos
-            recibirlo, evaluar sus piezas y darles un nuevo destino.
+            Entrega la tecnología que ya no usas. Evaluamos sus piezas para
+            reutilizar las que aún sirven y separar los materiales reciclables.
           </p>
-          <p>
-            Los motores útiles vuelven a rodar. Los materiales reciclables se
-            separan. Y cada equipo conserva su historia.
-          </p>
-          {!user && (
-            <button className="text-link" onClick={() => onAccess("register")}>
-              Únete a la próxima aventura ↗
-            </button>
-          )}
+          <Button type="button" className="circular-action" onClick={() => user ? setCollection(true) : onAccess("register")}>
+            {user ? "Solicitar entrega en tienda" : "Crear cuenta para participar"} <ArrowRight size={17} aria-hidden="true" />
+          </Button>
         </div>
+        <ol className="circular-steps" aria-label="Cómo funciona el programa">
+          <li><span>01</span><div><strong>Solicita la entrega en tienda</strong><p>Indica qué equipo vas a llevar y espera la aprobación de Ventas.</p></div></li>
+          <li><span>02</span><div><strong>Evaluamos el equipo</strong><p>Un técnico revisa y clasifica sus piezas.</p></div></li>
+          <li><span>03</span><div><strong>Registramos su destino</strong><p>El historial muestra qué pasó con el equipo.</p></div></li>
+        </ol>
       </section>
       <footer className="store-footer">
-        <span>BabyTech & Mobility · Una nueva aventura, una segunda vida.</span>
-        <span>Compra en línea · Retiro en tienda o entrega</span>
+        <strong>AWStore</strong>
+        <nav aria-label="Enlaces del pie de página">
+          <a href="#productos">Explorar productos</a>
+          <a href="#programa-circular">Reciclar un equipo</a>
+        </nav>
       </footer>
+      {profile && user && <Modal title="Mi perfil" onClose={() => setProfile(false)}><Profile user={user} onUpdated={onUserUpdated} /></Modal>}
+      {collection && user && <Modal title="Reciclar mi equipo" onClose={() => setCollection(false)}><Collections user={user} /></Modal>}
       {history && user && (
         <Modal title="Mis compras y cuotas" onClose={() => setHistory(false)}>
           <PurchaseHistory user={user} notify={setMessage} />

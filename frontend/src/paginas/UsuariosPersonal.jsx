@@ -61,7 +61,7 @@ function AccountForm({ initial, clients, onSaved }) {
   return (
     <form onSubmit={submit}>
       <p className="form-description">
-        El personal entra por Acceso avanzado con la cuenta que le asignes. Los
+        El personal inicia sesión con el correo y el rol que le asignes. Los
         clientes pueden registrarse solos desde la tienda.
       </p>
       <Field

@@ -6,14 +6,12 @@ import {
   Route,
   Users,
   Recycle,
-  ArrowUpRight,
-  Leaf,
   ShoppingBag,
   Package,
   Wallet,
   ShieldCheck,
 } from "lucide-react";
-import { pagesByRole } from "../../utilidades/permisos";
+import { pagesByRole, roleLabels } from "../../utilidades/permisos";
 
 const links = [
   ["dashboard", "Vista general", LayoutDashboard],
@@ -26,6 +24,7 @@ const links = [
   ["trace", "Trazabilidad", Route],
   ["clients", "Clientes y remitentes", Users],
   ["users", "Usuarios y permisos", ShieldCheck],
+  ["network", "Centros y traslados", Route],
 ];
 
 export default function Sidebar({ page, onNavigate, user }) {
@@ -33,7 +32,7 @@ export default function Sidebar({ page, onNavigate, user }) {
     <aside className="sidebar">
       <a
         className="brand"
-        aria-label="EcoRAEE · Inicio"
+        aria-label="AWStore · Inicio"
         href="#dashboard"
         onClick={(e) => {
           e.preventDefault();
@@ -44,10 +43,10 @@ export default function Sidebar({ page, onNavigate, user }) {
           <Recycle size={27} />
         </span>
         <span>
-          EcoRAEE<span className="brand-caption">CLOUD / BABYTECH</span>
+          AWStore<span className="brand-caption">TECNOLOGÍA CIRCULAR</span>
         </span>
       </a>
-      <div className="workspace-label">ESPACIO DE TRABAJO</div>
+      <div className="workspace-label">{roleLabels[user.role]}</div>
       <nav aria-label="Navegación principal">
         {links
           .filter(([id]) => pagesByRole[user.role].includes(id))
@@ -67,18 +66,8 @@ export default function Sidebar({ page, onNavigate, user }) {
           ))}
       </nav>
       <div className="sidebar-bottom">
-        <div className="circular-note">
-          <Leaf size={22} />
-          <h3>
-            Una segunda vida.
-            <br />
-            Un mejor futuro.
-          </h3>
-          <p>Transformamos residuos en nuevas posibilidades.</p>
-          <ArrowUpRight size={19} />
-        </div>
         <div className="sidebar-footer">
-          <span className="online-dot" /> Entorno local <span>v0.2</span>
+          <span className="online-dot" /> Entorno local <span>v0.3</span>
         </div>
       </div>
     </aside>

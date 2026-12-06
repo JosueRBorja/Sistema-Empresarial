@@ -25,6 +25,7 @@ import { api } from "../servicios/api";
 import { money } from "../utilidades/dinero";
 import { formatDate } from "../utilidades/formato";
 import StatCard from "../componentes/moleculas/TarjetaIndicador";
+import { ResourcePhoto } from "../componentes/moleculas/IlustracionProducto";
 
 function AssemblyForm({ products, components, onSaved, onCancel }) {
   const [productId, setProductId] = useState("");
@@ -290,6 +291,7 @@ export default function Products({ notify, onChanged }) {
                 {list.map((p) => (
                   <tr key={p.id}>
                     <td>
+                      <ResourcePhoto record={p} />
                       <strong>{p.name}</strong>
                       <span className="code">{p.sku}</span>
                     </td>

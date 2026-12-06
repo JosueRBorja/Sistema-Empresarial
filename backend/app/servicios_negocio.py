@@ -26,6 +26,23 @@ def change_stock(db, product_id, quantity, reason, user, order_id=None):
     db.execute('INSERT INTO stock_movements (product_id,quantity,reason,user_id,order_id) VALUES (?,?,?,?,?)', (product_id, quantity, reason, user['id'], order_id))
 
 
+def tradein_rewards(db, client_id):
+    return db.execute('''SELECT t.order_id,
+        CASE v.classification WHEN 'REUTILIZABLE' THEN 2000
+             WHEN 'REPARABLE' THEN 1000 WHEN 'RECICLABLE' THEN 500 ELSE 0 END AS amount_cents
+        FROM order_tradeins t JOIN orders o ON o.id=t.order_id
+        JOIN vw_device_classification v ON v.device_id=t.device_id
+        JOIN evaluations e ON e.device_id=t.device_id WHERE o.client_id=?''', (client_id,))
+
+
+def tradein_balance(db, client_id):
+    earned = sum(row['amount_cents'] for row in tradein_rewards(db, client_id))
+    used = db.execute('''SELECT coalesce(sum(d.amount_cents),0) FROM order_tradein_discounts d
+        JOIN orders o ON o.id=d.order_id WHERE o.client_id=? AND o.status IN ('PENDIENTE','CONFIRMADO')''',
+                      (client_id,)).fetchone()[0]
+    return max(0, earned - used)
+
+
 def create_order(db, data, user):
     client_id = user['client_id'] if user['role'] == 'client' else data.client_id
     if not client_id or not db.execute('SELECT id FROM clients WHERE id=?', (client_id,)).fetchone():
@@ -43,10 +60,19 @@ def create_order(db, data, user):
             raise HTTPException(409, 'Uno de los productos ya no tiene existencias suficientes.')
         lines.append((item.product_id, item.quantity, product['price_cents']))
     total = sum(quantity * price for _, quantity, price in lines)
+    discount = data.tradein_discount_cents
+    if discount:
+        if user['role'] != 'client':
+            raise HTTPException(403, 'El saldo de canje se usa desde la cuenta del cliente.')
+        if discount > min(tradein_balance(db, client_id), total - data.installments):
+            raise HTTPException(409, 'El saldo de canje o el total cambió. Vuelve a abrir el carrito.')
+        total -= discount
     if data.payment_type == 'CREDITO' and total < data.installments:
         raise HTTPException(422, 'El total debe permitir al menos un centavo por cuota.')
     cur = db.execute('''INSERT INTO orders (client_id,created_by,payment_type,installments,total_cents,tradein_model)
         VALUES (?,?,?,?,?,?)''', (client_id, user['id'], data.payment_type, data.installments, total, data.tradein_model))
+    if discount:
+        db.execute('INSERT INTO order_tradein_discounts VALUES (?,?)', (cur.lastrowid, discount))
     if data.delivery_mode == 'ENTREGA' and (len(data.delivery_address) < 8 or len(data.contact_phone) < 7):
         raise HTTPException(422, 'Para entrega a domicilio indica una dirección de al menos 8 caracteres y un teléfono de al menos 7.')
     db.execute('UPDATE orders SET delivery_mode=?,delivery_address=?,contact_phone=? WHERE id=?',

@@ -48,6 +48,25 @@ class BusinessTests(unittest.TestCase):
             self.assertEqual(client.post(f'/api/orders/{order_id}/receive-tradein').status_code, 409)
             self.assertEqual(client.get(f"/api/devices/{received.json()['id']}").json()['model'], 'Carrito usado demo')
             self.assertEqual(client.get('/api/products').json()[0]['stock'], original_stock - 1)
+            device_id = received.json()['id']
+            self.assertEqual(client.post(f'/api/devices/{device_id}/workshop').status_code, 200)
+            login(client, 'tecnico')
+            diagnostic = client.post(f'/api/devices/{device_id}/evaluation', json={
+                'technician': 'Técnico', 'notes': 'Equipo reutilizable',
+                'components': [{'name': 'Pantalla', 'classification': 'REUTILIZABLE'}],
+            })
+            self.assertEqual(diagnostic.status_code, 201, diagnostic.text)
+            login(client, 'cliente')
+            self.assertEqual(client.get('/api/tradein-balance').json()['balance_cents'], 2000)
+            discounted = client.post('/api/checkout', json={
+                'items': data['items'], 'payment_type': 'CONTADO', 'demo_payment_confirmed': True,
+                'request_key': 'prueba-canje-descuento-01', 'tradein_discount_cents': 2000,
+            })
+            self.assertEqual(discounted.status_code, 201, discounted.text)
+            detail = client.get(f"/api/orders/{discounted.json()['id']}").json()
+            self.assertEqual(detail['cash_receipt']['amount_cents'], product['price_cents'] - 2000)
+            self.assertEqual(detail['tradein_discount_cents'], 2000)
+            self.assertEqual(client.get('/api/tradein-balance').json()['balance_cents'], 0)
             # Una segunda cuenta cliente no ve ni modifica pedidos ajenos.
             login(client, 'admin')
             user = {'name': 'Otro cliente', 'email': 'otro@ecoraee.local', 'password': 'Demo12345!', 'role': 'client', 'client_id': 2}
@@ -81,7 +100,7 @@ class BusinessTests(unittest.TestCase):
             client.post(f'/api/devices/{device}/workshop')
             client.post(f'/api/devices/{device}/evaluation', json={'technician': 'No suplantar', 'notes': 'Evaluación para fabricar', 'components': [{'name': 'Motor útil', 'classification': 'REUTILIZABLE'}, {'name': 'Batería dañada', 'classification': 'NO_RECUPERABLE'}]})
             detail = client.get(f'/api/devices/{device}').json()
-            self.assertEqual(detail['evaluation']['technician'], 'Administración demo')
+            self.assertEqual(detail['evaluation']['technician'], client.get('/api/auth/me').json()['name'])
             motor, battery = detail['components']
             product = next(p for p in client.get('/api/products').json() if p['condition'] == 'REACONDICIONADO')
             login(client, 'inventario')
@@ -99,8 +118,10 @@ class BusinessTests(unittest.TestCase):
 
     def test_cash_sale_product_management_and_rejection(self):
         with TestClient(app) as client:
+            login(client, 'admin')
+            self.assertEqual(client.post('/api/product-categories', json={'name': 'Carritos', 'description': 'Producto de prueba autorizado', 'model': 'Producto de prueba'}).status_code, 201)
             login(client, 'inventario')
-            product = {'sku': 'TEST-CASH', 'name': 'Producto de prueba', 'description': '', 'category': 'Carritos', 'condition': 'NUEVO', 'price_cents': 1001}
+            product = {'sku': 'TEST-CASH', 'name': 'Producto de prueba', 'description': 'Producto de prueba autorizado', 'category': 'Carritos', 'condition': 'NUEVO', 'price_cents': 1001}
             product_id = client.post('/api/products', json=product).json()['id']
             self.assertEqual(client.post(f'/api/products/{product_id}/stock', json={'quantity': 2, 'reason': 'Ingreso de prueba'}).status_code, 200)
             login(client, 'cliente')

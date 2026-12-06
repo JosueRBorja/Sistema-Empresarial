@@ -67,7 +67,7 @@ export default function AdminDashboard({ onNavigate }) {
     <>
       <section className="page-heading">
         <div>
-          <div className="eyebrow">BABYTECH · ADMINISTRACIÓN</div>
+          <div className="eyebrow">AWSTORE · ADMINISTRACIÓN</div>
           <h1>
             Todo conectado, en un vistazo<span>.</span>
           </h1>

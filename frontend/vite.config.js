@@ -7,8 +7,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      "/api": "http://127.0.0.1:8000",
-      "/uploads": "http://127.0.0.1:8000",
+      "/api": process.env.AWSTORE_API_TARGET || "http://127.0.0.1:8000",
+      "/uploads": process.env.AWSTORE_API_TARGET || "http://127.0.0.1:8000",
     },
   },
 });

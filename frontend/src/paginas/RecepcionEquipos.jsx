@@ -2,11 +2,14 @@ import { useState } from "react";
 import { Plus, Search } from "lucide-react";
 import Button from "../componentes/atomos/Boton";
 import DeviceTable from "../componentes/organismos/TablaEquipos";
+import SolicitudesRecoleccion from "../componentes/organismos/SolicitudesRecoleccion";
 import { statusLabels } from "../utilidades/formato";
 
 export default function Devices({
   devices,
   workshop,
+  manageCollections,
+  onReceived,
   onCreate,
   onSelect,
   onEdit,
@@ -45,6 +48,7 @@ export default function Devices({
           </Button>
         )}
       </section>
+      {manageCollections && <SolicitudesRecoleccion onReceived={onReceived} />}
       <section className="panel">
         <div className="list-toolbar">
           <div className="search-box">

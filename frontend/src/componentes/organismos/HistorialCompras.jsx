@@ -57,7 +57,7 @@ export default function PurchaseHistory({ user, notify }) {
         ))
       ) : (
         <EmptyState
-          title="Tu primera aventura está por comenzar"
+          title="Tu primera compra está por comenzar"
           description="Cuando finalices una compra o solicites crédito, podrás consultar aquí su estado y sus cuotas."
         />
       )}

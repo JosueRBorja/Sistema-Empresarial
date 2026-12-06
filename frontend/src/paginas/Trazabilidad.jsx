@@ -17,9 +17,15 @@ import EvaluationForm from "../componentes/organismos/FormularioEvaluacion";
 import { api } from "../servicios/api";
 import { formatDate } from "../utilidades/formato";
 import { can } from "../utilidades/permisos";
+import { ResourcePhoto } from "../componentes/moleculas/IlustracionProducto";
+import { downloadTechnicalReport } from "../utilidades/informeTecnico";
+import useResource from "../hooks/usarRecurso";
 
 function DestinationForm({ component, onSaved, user }) {
+  const network = useResource("/network");
   const [destination, setDestination] = useState("");
+  const types = { REUTILIZABLE: ["REUTILIZACION", "REPARACION", "RECICLAJE", "DISPOSICION", "BENEFICIARIO"], REPARABLE: ["REPARACION", "RECICLAJE", "DISPOSICION"], RECICLABLE: ["RECICLAJE", "DISPOSICION"], NO_RECUPERABLE: ["DISPOSICION"] };
+  const [destinationType, setDestinationType] = useState(types[component.classification][0]);
   const [responsible, setResponsible] = useState(user.name);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,7 +36,7 @@ function DestinationForm({ component, onSaved, user }) {
     try {
       await api(`/components/${component.id}/close`, {
         method: "POST",
-        body: { destination, responsible },
+        body: { destination, responsible, destination_type: destinationType },
       });
       onSaved("Destino confirmado.");
     } catch (err) {
@@ -54,9 +60,11 @@ function DestinationForm({ component, onSaved, user }) {
     );
   return (
     <form onSubmit={submit} className="destination-form">
+      <Field label="Tipo de destino" as="select" value={destinationType} onChange={e => setDestinationType(e.target.value)}>{types[component.classification].map(type => <option key={type}>{type}</option>)}</Field>
       <div className="form-grid">
         <Field
           label="Destino confirmado"
+          options={(network.data?.nodes || []).map(node => node.name)}
           required
           minLength={3}
           maxLength={150}
@@ -234,6 +242,7 @@ export default function Traceability({
           {detail && !loading && (
             <>
               <section className="panel dossier-heading">
+                <ResourcePhoto record={detail} kind="devices" />
                 <div>
                   <span className="eyebrow">{detail.code}</span>
                   <h2>{detail.model}</h2>
@@ -244,6 +253,7 @@ export default function Traceability({
                 </div>
                 <div className="dossier-actions">
                   <Badge value={detail.status} />
+                  {detail.classification !== "PENDIENTE" && <Badge value={detail.classification} />}
                   {detail.status === "RECEPCIONADO" && can(user, "sales") && (
                     <Button disabled={busy} onClick={workshop}>
                       Enviar al taller <ArrowRight size={16} />
@@ -267,6 +277,7 @@ export default function Traceability({
                     <section className="panel padded">
                       <div className="eyebrow">RESULTADO TÉCNICO</div>
                       <h2>Diagnóstico registrado</h2>
+                      {can(user, "technician") && <Button type="button" variant="secondary" onClick={() => downloadTechnicalReport(detail)}><FileText size={16} /> Emitir informe técnico</Button>}
                       <p>{detail.evaluation.notes}</p>
                       <p className="muted">
                         Responsable: {detail.evaluation.technician}
@@ -323,7 +334,7 @@ export default function Traceability({
                           target="_blank"
                           rel="noreferrer"
                         >
-                          <FileText size={20} />
+                          {/\.(png|jpg|jpeg)$/i.test(file.filename) ? <img src={`/uploads/${file.filename}`} alt={`Fotografía del expediente ${i + 1}`} /> : <FileText size={20} />}
                           <span>
                             Evidencia {i + 1}
                             <small>{formatDate(file.created_at)}</small>
@@ -332,7 +343,7 @@ export default function Traceability({
                         </a>
                       ))}
                     </div>
-                    {detail.status !== "CERRADO" && (
+                    {detail.status !== "CERRADO" && can(user, "sales", "technician", "inventory") && (
                       <label
                         className={`upload-zone ${busy ? "disabled" : ""}`}
                       >

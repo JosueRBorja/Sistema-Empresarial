@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../../servicios/api";
 import {
   ShoppingBag,
   Minus,
@@ -33,14 +34,39 @@ export default function CartPanel({
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [tradeinBalance, setTradeinBalance] = useState(0);
+  const [tradeinBalanceError, setTradeinBalanceError] = useState("");
+  const [useTradeinBalance, setUseTradeinBalance] = useState(false);
   const shopper = !user || user.role === "client";
+  const customerId = user?.role === "client" ? user.id : null;
+  const installmentCount = payment === "CREDITO" ? Number(installments) : 1;
+  const availableDiscount = customerId ? Math.max(0, Math.min(tradeinBalance, total - installmentCount)) : 0;
+  const discount = useTradeinBalance ? availableDiscount : 0;
+  const payable = total - discount;
+
+  useEffect(() => {
+    if (!customerId || busy) return;
+    let current = true;
+    api("/tradein-balance").then(({ balance_cents }) => {
+      if (!current) return;
+      setTradeinBalance(balance_cents);
+      setTradeinBalanceError("");
+    }).catch(() => {
+      if (!current) return;
+      setTradeinBalance(0);
+      setTradeinBalanceError("No pudimos consultar tu saldo de canje.");
+    });
+    return () => { current = false; };
+  }, [customerId, busy]);
+
   function submit(e) {
     e.preventDefault();
     onCheckout({
       client_id: shopper ? null : Number(clientId),
       payment_type: payment,
-      installments: payment === "CREDITO" ? Number(installments) : 1,
+      installments: installmentCount,
       tradein_model: tradein,
+      tradein_discount_cents: discount,
       delivery_mode: deliveryMode,
       delivery_address: deliveryMode === "ENTREGA" ? address : "",
       contact_phone: phone,
@@ -58,7 +84,7 @@ export default function CartPanel({
       <p className="muted">Revisa tus productos antes de continuar.</p>
       {!lines.length ? (
         <EmptyState
-          title="Hay una aventura esperando"
+          title="Tu próximo equipo te espera"
           description="Añade productos y completa tu compra aquí, a tu ritmo."
         />
       ) : (
@@ -165,7 +191,7 @@ export default function CartPanel({
                   />
                   <p className="section-hint">
                     {deliveryMode === "RETIRO"
-                      ? "Te esperamos en BabyTech. Ventas confirmará la entrega de tu compra."
+                      ? "Te esperamos en AWStore. Ventas confirmará la entrega de tu compra."
                       : "Ventas coordinará la entrega contigo. Esta demostración no calcula costo de transporte."}
                   </p>
                 </div>
@@ -203,7 +229,7 @@ export default function CartPanel({
                     <div className="credit-estimate">
                       <CreditCard size={19} />
                       <span>
-                        Desde {money(Math.ceil(total / Number(installments)))}{" "}
+                        Desde {money(Math.ceil(payable / installmentCount))}{" "}
                         al mes
                         <small>
                           Sin interés. Finanzas revisará tu solicitud y definirá
@@ -237,15 +263,25 @@ export default function CartPanel({
                 <Field
                   label="Equipo para canje (opcional)"
                   maxLength={150}
-                  placeholder="Ej. Carrito antiguo 6V"
+                  placeholder="Ej. Laptop o monitor usado"
                   value={tradein}
                   onChange={(e) => setTradein(e.target.value)}
                 />
                 <p className="section-hint">
-                  Lo recibiremos para evaluar sus piezas. Por ahora no se aplica
-                  descuento al precio.
+                  Cuando Taller termine el diagnóstico, el equipo puede generar saldo para tu próxima compra.
+                  Recibes {money(2000)} si es reutilizable, {money(1000)} si es reparable o {money(500)} si es reciclable.
                 </p>
               </details>
+              {tradeinBalanceError && <p className="section-hint" role="status">{tradeinBalanceError}</p>}
+              {availableDiscount > 0 && (
+                <label className="checkout-consent">
+                  <input type="checkbox" checked={useTradeinBalance} onChange={(e) => setUseTradeinBalance(e.target.checked)} />
+                  <span>Aplicar {money(availableDiscount)} de mi saldo de canje
+                    <small>Saldo disponible {money(tradeinBalance)}</small>
+                  </span>
+                </label>
+              )}
+              {discount > 0 && <div className="cart-total"><span>Total con descuento</span><strong>{money(payable)}</strong></div>}
               {error && (
                 <p className="error" role="alert">
                   {error}
@@ -257,7 +293,7 @@ export default function CartPanel({
                   : payment === "CREDITO"
                     ? "Enviar solicitud de crédito"
                     : shopper
-                      ? `Confirmar pago de prueba · ${money(total)}`
+                      ? `Confirmar pago de prueba · ${money(payable)}`
                       : "Registrar pedido de contado"}
                 <ArrowRight size={16} />
               </Button>

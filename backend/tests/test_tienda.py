@@ -84,6 +84,6 @@ class StorefrontTests(unittest.TestCase):
             self.assertEqual(client.put(f"/api/users/{account['id']}", json=edited).status_code, 200)
             client.post('/api/auth/logout')
             credentials = {'email': data['email'], 'password': data['password'], 'portal': 'client'}
-            self.assertEqual(client.post('/api/auth/login', json=credentials).status_code, 403)
+            self.assertEqual(client.post('/api/auth/login', json=credentials).status_code, 200)
             self.assertEqual(client.post('/api/auth/login', json={**credentials, 'portal': 'staff'}).status_code, 200)
             self.assertEqual(client.get('/api/auth/me').json()['role'], 'sales')

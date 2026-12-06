@@ -1,14 +1,71 @@
 """Rutas de catálogo, ventas, finanzas, inventario y administración."""
 import uuid
+from pydantic import BaseModel, Field
+from .catalogos_productos import prepare_catalogs, validate_product_catalog, product_values
+import json
+import unicodedata
 from fastapi import APIRouter, Depends, HTTPException
 from .base_datos import connection
 from .seguridad import current_user, require_roles, hash_password
 from .validaciones_negocio import ProductInput, StockInput, OrderInput, DecisionInput, PaymentInput, AssemblyInput, UserInput, CheckoutInput, UserUpdateInput
-from .servicios_negocio import audit, get_order, change_stock, create_order, decide_order, record_payment, confirm_order
+from .servicios_negocio import audit, get_order, change_stock, create_order, decide_order, record_payment, confirm_order, tradein_balance, tradein_rewards
 from .servicios import close_component, event
 from .validaciones import CloseInput
 
 router = APIRouter(prefix='/api', tags=['Operación empresarial'])
+
+class ProductCategoryInput(BaseModel):
+    name: str = Field(min_length=3, max_length=60)
+    description: str = Field(min_length=3, max_length=600)
+    model: str | None = Field(default=None, min_length=3, max_length=100)
+
+
+class CategoryNameInput(BaseModel):
+    name: str = Field(min_length=3, max_length=60)
+
+
+@router.post('/product-categories/register', status_code=201)
+def register_category(data: CategoryNameInput, user=Depends(require_roles('inventory'))):
+    name = ' '.join(data.name.split())
+    if len(name) < 3:
+        raise HTTPException(422, 'La categoría debe tener al menos tres caracteres.')
+    normalize = lambda value: ''.join(c for c in unicodedata.normalize('NFKD', value.casefold()) if not unicodedata.combining(c))
+    with connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        prepare_catalogs(db)
+        for row in db.execute('SELECT name FROM product_categories').fetchall():
+            if normalize(row['name']) == normalize(name):
+                return {'name': row['name'], 'created': False}
+        db.execute('INSERT INTO product_categories VALUES (?)', (name,))
+        audit(db, user, 'Categoría registrada', name)
+    return {'name': name, 'created': True}
+
+
+@router.get('/product-categories')
+def product_categories(user=Depends(current_user)):
+    with connection() as db:
+        prepare_catalogs(db)
+        return [{'name': row['name'], 'descriptions': [d['description'] for d in db.execute('SELECT description FROM product_descriptions WHERE category=? ORDER BY description', (row['name'],))], 'models': [dict(m) for m in db.execute('SELECT name,description FROM product_models WHERE category=? ORDER BY name,description', (row['name'],))]} for row in db.execute('SELECT name FROM product_categories ORDER BY name').fetchall()]
+
+
+@router.post('/product-categories', status_code=201)
+def create_product_category(data: ProductCategoryInput, user=Depends(require_roles())):
+    name, description = data.name.strip(), data.description.strip()
+    if len(name) < 3 or len(description) < 3:
+        raise HTTPException(422, 'El nombre y la descripción requieren al menos tres caracteres.')
+    with connection() as db:
+        prepare_catalogs(db)
+        existing = db.execute('SELECT name FROM product_categories WHERE name=?', (name,)).fetchone()
+        name = existing['name'] if existing else name
+        db.execute('INSERT OR IGNORE INTO product_categories VALUES (?)', (name,))
+        db.execute('INSERT OR IGNORE INTO product_descriptions VALUES (?,?)', (name, description))
+        if data.model is not None:
+            model = data.model.strip()
+            if len(model) < 3:
+                raise HTTPException(422, 'El modelo requiere al menos tres caracteres.')
+            db.execute('INSERT OR IGNORE INTO product_models VALUES (?,?,?)', (name, model, description))
+        audit(db, user, 'Catálogo de productos actualizado', name)
+    return {'name': name, 'description': description}
 
 
 @router.get('/catalog')
@@ -25,18 +82,19 @@ def checkout(data: CheckoutInput, user=Depends(require_roles('client'))):
         db.execute('BEGIN IMMEDIATE')
         previous = db.execute('SELECT order_id FROM checkout_requests WHERE user_id=? AND request_key=?', (user['id'], data.request_key)).fetchone()
         if previous:
-            return {'id': previous['order_id'], 'message': 'Tu compra ya fue registrada.'}
+            order = get_order(db, previous['order_id'], user)
+            return {'id': order['id'], 'total_cents': order['total_cents'], 'message': 'Tu compra ya fue registrada.'}
         if data.payment_type == 'CONTADO' and not data.demo_payment_confirmed:
             raise HTTPException(422, 'Confirma el pago de demostración antes de finalizar.')
         order_id = create_order(db, data, user)
+        order = get_order(db, order_id, user)
         if data.payment_type == 'CONTADO':
-            order = get_order(db, order_id, user)
             confirm_order(db, order, user)
             db.execute('INSERT INTO cash_receipts (order_id,reference,amount_cents) VALUES (?,?,?)',
                        (order_id, 'DEMO-' + uuid.uuid4().hex[:12].upper(), order['total_cents']))
             audit(db, user, 'Pago de prueba confirmado', f'Compra #{order_id}. Sin cobro real.')
         db.execute('INSERT INTO checkout_requests VALUES (?,?,?)', (user['id'], data.request_key, order_id))
-    return {'id': order_id, 'message': 'Compra confirmada. Pago de demostración registrado.' if data.payment_type == 'CONTADO' else 'Solicitud de crédito enviada. Finanzas revisará el plan de cuotas.'}
+    return {'id': order_id, 'total_cents': order['total_cents'], 'message': 'Compra confirmada. Pago de demostración registrado.' if data.payment_type == 'CONTADO' else 'Solicitud de crédito enviada. Finanzas revisará el plan de cuotas.'}
 
 
 @router.get('/products')
@@ -51,7 +109,11 @@ def products(user=Depends(current_user)):
 @router.post('/products', status_code=201)
 def create_product(data: ProductInput, user=Depends(require_roles('inventory'))):
     with connection() as db:
-        cur = db.execute('INSERT INTO products (sku,name,description,category,condition,price_cents) VALUES (?,?,?,?,?,?)', tuple(data.model_dump().values()))
+        validate_product_catalog(db, data, user)
+        cur = db.execute('INSERT INTO products (sku,name,description,category,condition,price_cents,specifications) VALUES (?,?,?,?,?,?,?)', (*product_values(data), json.dumps(data.specifications or {}, ensure_ascii=False)))
+        db.execute('UPDATE products SET description_edit_reason=? WHERE id=?', (data.description_edit_reason.strip(), cur.lastrowid))
+        if data.description_edit_reason.strip():
+            audit(db, user, 'Descripción corregida', data.sku + ': ' + data.description_edit_reason)
         audit(db, user, 'Producto creado', data.sku)
         return {'id': cur.lastrowid}
 
@@ -59,7 +121,12 @@ def create_product(data: ProductInput, user=Depends(require_roles('inventory')))
 @router.put('/products/{product_id}')
 def update_product(product_id: int, data: ProductInput, user=Depends(require_roles('inventory'))):
     with connection() as db:
-        cur = db.execute('UPDATE products SET sku=?,name=?,description=?,category=?,condition=?,price_cents=? WHERE id=?', (*data.model_dump().values(), product_id))
+        validate_product_catalog(db, data, user)
+        cur = db.execute('UPDATE products SET sku=?,name=?,description=?,category=?,condition=?,price_cents=? WHERE id=?', (*product_values(data), product_id))
+        if data.specifications is not None:
+            db.execute('UPDATE products SET specifications=?,description_edit_reason=? WHERE id=?', (json.dumps(data.specifications, ensure_ascii=False), data.description_edit_reason.strip(), product_id))
+        if data.description_edit_reason.strip():
+            audit(db, user, 'Descripción corregida', data.sku + ': ' + data.description_edit_reason)
         if not cur.rowcount:
             raise HTTPException(404, 'Producto no encontrado.')
         audit(db, user, 'Producto actualizado', data.sku)
@@ -91,6 +158,12 @@ def movements(user=Depends(require_roles('inventory', 'sales'))):
             ORDER BY m.id DESC LIMIT 200''')]
 
 
+@router.get('/tradein-balance')
+def my_tradein_balance(user=Depends(require_roles('client'))):
+    with connection() as db:
+        return {'balance_cents': tradein_balance(db, user['client_id'])}
+
+
 @router.get('/orders')
 def orders(user=Depends(require_roles('client', 'sales', 'finance'))):
     with connection() as db:
@@ -118,6 +191,10 @@ def order_detail(order_id: int, user=Depends(require_roles('client', 'sales', 'f
         result = dict(get_order(db, order_id, user))
         tradein = db.execute('SELECT device_id FROM order_tradeins WHERE order_id=?', (order_id,)).fetchone()
         result['tradein_device_id'] = tradein['device_id'] if tradein else None
+        result['tradein_reward_cents'] = next(
+            (row['amount_cents'] for row in tradein_rewards(db, result['client_id']) if row['order_id'] == order_id), None)
+        discount = db.execute('SELECT amount_cents FROM order_tradein_discounts WHERE order_id=?', (order_id,)).fetchone()
+        result['tradein_discount_cents'] = discount['amount_cents'] if discount else 0
         receipt = db.execute('SELECT reference,amount_cents,created_at FROM cash_receipts WHERE order_id=?', (order_id,)).fetchone()
         result['cash_receipt'] = dict(receipt) if receipt else None
         result['items'] = [dict(r) for r in db.execute('SELECT i.*, p.name FROM order_items i JOIN products p ON p.id=i.product_id WHERE order_id=?', (order_id,))]
@@ -169,8 +246,11 @@ def receive_tradein(order_id: int, user=Depends(require_roles('sales'))):
         if db.execute('SELECT 1 FROM order_tradeins WHERE order_id=?', (order_id,)).fetchone():
             raise HTTPException(409, 'El canje ya fue recibido.')
         code = 'RAEE-' + uuid.uuid4().hex[:8].upper()
-        cur = db.execute('INSERT INTO devices (code,model,category,client_id,notes) VALUES (?,?,?,?,?)',
-                         (code, order['tradein_model'], 'Plan canje', order['client_id'], f'Recepción vinculada al pedido #{order_id}'))
+        center = db.execute("SELECT * FROM centers WHERE kind='RECOLECCION' AND active=1 ORDER BY id LIMIT 1").fetchone()
+        if center is None or db.execute('SELECT count(*) FROM devices WHERE center_id=?', (center['id'],)).fetchone()[0] >= center['capacity']:
+            raise HTTPException(409, 'No hay capacidad para recibir el equipo de canje.')
+        cur = db.execute('INSERT INTO devices (code,model,category,client_id,notes,center_id,location) VALUES (?,?,?,?,?,?,?)',
+                         (code, order['tradein_model'], 'Plan canje', order['client_id'], f'Recepción vinculada al pedido #{order_id}', center['id'], center['name']))
         db.execute('INSERT INTO order_tradeins VALUES (?,?)', (order_id, cur.lastrowid))
         event(db, cur.lastrowid, 'Recepción por canje', f'Entrega de equipo usado vinculada al pedido #{order_id}.', user['name'])
         return {'id': cur.lastrowid, 'code': code, 'message': 'Canje recibido y expediente RAEE creado.'}
@@ -200,7 +280,7 @@ def assembly(data: AssemblyInput, user=Depends(require_roles('inventory'))):
                 raise HTTPException(409, 'Solo se pueden consumir piezas reutilizables sin destino confirmado.')
             if db.execute('SELECT 1 FROM component_consumptions WHERE component_id=?', (component_id,)).fetchone():
                 raise HTTPException(409, 'Una de las piezas ya fue utilizada.')
-            close_component(db, component_id, CloseInput(destination=f'Fabricación: {product["name"]}', responsible=user['name']))
+            close_component(db, component_id, CloseInput(destination=f'Fabricación: {product["name"]}', responsible=user['name'], destination_type='FABRICACION'))
             db.execute('INSERT INTO component_consumptions VALUES (?,?)', (component_id, cur.lastrowid))
             event(db, component['device_id'], 'Uso en fabricación', f'Pieza #{component_id} utilizada en ensamble #{cur.lastrowid}.', user['name'])
         change_stock(db, data.product_id, 1, f'Ensamble #{cur.lastrowid}: {data.notes}', user)

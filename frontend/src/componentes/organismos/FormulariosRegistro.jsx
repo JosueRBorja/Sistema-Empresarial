@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import PhotoField from "../moleculas/FotoCampo";
 import Button from "../atomos/Boton";
 import Field from "../moleculas/CampoFormulario";
 import { api } from "../../servicios/api";
+import useResource from "../../hooks/usarRecurso";
 
 function FormActions({ busy, onCancel }) {
   return (
@@ -44,7 +46,7 @@ export function ClientForm({ initial, onSaved, onCancel }) {
   return (
     <form onSubmit={submit}>
       <p className="form-description">
-        Utiliza información ficticia para explorar la demostración local.
+        Registra a la persona que compra o entrega un equipo usado.
       </p>
       <Field
         label="Nombre del cliente o remitente"
@@ -56,8 +58,8 @@ export function ClientForm({ initial, onSaved, onCancel }) {
       />
       <div className="form-grid">
         <Field
-          label="Identificador de prueba"
-          placeholder="DEMO-003"
+          label="Identificador del contacto"
+          placeholder="CON-003"
           required
           minLength={3}
           maxLength={30}
@@ -88,10 +90,14 @@ export function ClientForm({ initial, onSaved, onCancel }) {
 }
 
 export function DeviceForm({ initial, clients, onSaved, onCancel }) {
+  const products = useResource("/products");
+  const savedId = useRef(initial?.id);
+  const [photo, setPhoto] = useState(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
   const [values, setValues] = useState(
     initial || {
       model: "",
-      category: "Vehículo infantil",
+      category: "Computadoras",
       client_id: "",
       notes: "",
     },
@@ -106,10 +112,12 @@ export function DeviceForm({ initial, clients, onSaved, onCancel }) {
     setError("");
     try {
       const { model, category, client_id, notes } = values;
-      await api(`/devices${initial ? `/${initial.id}` : ""}`, {
-        method: initial ? "PUT" : "POST",
+      const result = await api(`/devices${savedId.current ? `/${savedId.current}` : ""}`, {
+        method: savedId.current ? "PUT" : "POST",
         body: { model, category, client_id: Number(client_id), notes },
       });
+      savedId.current ||= result.id;
+      if (photo || removePhoto) await api(`/photos/devices/${savedId.current}`, { method: photo ? "POST" : "DELETE", body: photo || undefined });
       onSaved(
         initial
           ? "Recepción actualizada."
@@ -129,7 +137,8 @@ export function DeviceForm({ initial, clients, onSaved, onCancel }) {
       </p>
       <Field
         label="Nombre o modelo del equipo"
-        placeholder="Ej. Carrito eléctrico Adventure 12V"
+        options={[...new Set(products.data.map(product => product.name)), "Equipo sin modelo identificado"]}
+        placeholder="Ej. Laptop de 14 pulgadas"
         required
         minLength={3}
         maxLength={100}
@@ -143,8 +152,14 @@ export function DeviceForm({ initial, clients, onSaved, onCancel }) {
           value={values.category}
           onChange={change("category")}
         >
-          <option>Vehículo infantil</option>
-          <option>Artículo eléctrico infantil</option>
+          {initial?.category && !["Computadoras", "Monitores", "Periféricos", "Audio", "Tablets", "Redes", "Componentes", "Batería", "Otro equipo eléctrico"].includes(initial.category) && <option>{initial.category}</option>}
+          <option>Computadoras</option>
+          <option>Monitores</option>
+          <option>Periféricos</option>
+          <option>Audio</option>
+          <option>Tablets</option>
+          <option>Redes</option>
+          <option>Componentes</option>
           <option>Batería</option>
           <option>Otro equipo eléctrico</option>
         </Field>
@@ -182,6 +197,7 @@ export function DeviceForm({ initial, clients, onSaved, onCancel }) {
           {error}
         </p>
       )}
+      <PhotoField record={initial} kind="devices" file={photo} onChange={setPhoto} remove={removePhoto} onRemove={setRemovePhoto} />
       <FormActions busy={busy || !clients.length} onCancel={onCancel} />
     </form>
   );

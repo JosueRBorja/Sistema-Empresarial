@@ -63,7 +63,6 @@ export default function Orders({
               : user.role === "client"
                 ? "Mis pedidos y cuotas"
                 : "Pedidos y ventas"}
-            <span>.</span>
           </h1>
           <p>
             {finance
@@ -73,7 +72,14 @@ export default function Orders({
                 : "Atiende compras de la tienda, registra entregas y recibe equipos usados de plan canje."}
           </p>
         </div>
-        {can(user, "client", "sales") && (
+        {finance ? (
+          <Button type="button" variant={filter === "PENDIENTE" ? "secondary" : "primary"} onClick={() => {
+            setQuery("");
+            setFilter(filter === "PENDIENTE" ? "" : "PENDIENTE");
+          }}>
+            <Clock3 size={17} aria-hidden="true" /> {filter === "PENDIENTE" ? "Ver todas las solicitudes" : "Revisar solicitudes pendientes"}
+          </Button>
+        ) : can(user, "client", "sales") && (
           <Button onClick={onCatalog}>
             <ShoppingBag size={17} /> Ir al catálogo
           </Button>
@@ -81,7 +87,7 @@ export default function Orders({
       </section>
       <section className="stats-grid">
         <StatCard
-          label="Pedidos registrados"
+          label={finance ? "Solicitudes de crédito" : "Pedidos registrados"}
           value={finance ? credits.length : data.length}
           description="Solicitudes en tu espacio"
           icon={ShoppingBag}
@@ -96,12 +102,12 @@ export default function Orders({
           icon={Clock3}
         />
         <StatCard
-          label="Ventas confirmadas"
+          label={finance ? "Créditos confirmados" : "Ventas confirmadas"}
           value={
             (finance ? credits : data).filter((o) => o.status === "CONFIRMADO")
               .length
           }
-          description="Con descuento de existencias"
+          description={finance ? "Con plan de cuotas" : "Con descuento de existencias"}
           icon={CheckCircle2}
         />
         <StatCard

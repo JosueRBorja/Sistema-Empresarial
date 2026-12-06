@@ -7,6 +7,7 @@ from pathlib import Path
 TEMP = tempfile.TemporaryDirectory()
 os.environ['ECORAEE_DB'] = str(Path(TEMP.name) / 'test.db')
 os.environ['ECORAEE_UPLOADS'] = str(Path(TEMP.name) / 'uploads')
+os.environ['ECORAEE_MEDIA'] = str(Path(TEMP.name) / 'media')
 
 from fastapi.testclient import TestClient
 from backend.app.principal import app
@@ -51,7 +52,8 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(client.get('/uploads/' + upload.json()['filename']).status_code, 200)
             self.assertEqual(client.post(f'/api/devices/{device_id}/evidence', content=b'fake', headers={'content-type': 'image/png'}).status_code, 422)
             for component in components:
-                self.assertEqual(client.post(f"/api/components/{component['id']}/close", json=closing).status_code, 200)
+                destination_type = 'DISPOSICION' if component['classification'] == 'NO_RECUPERABLE' else 'REUTILIZACION'
+                self.assertEqual(client.post(f"/api/components/{component['id']}/close", json={**closing, 'destination_type': destination_type}).status_code, 200)
             final = client.get(f'/api/devices/{device_id}').json()
             self.assertEqual(final['status'], 'CERRADO')
             self.assertTrue(all(c['closed_at'] for c in final['components']))

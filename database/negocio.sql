@@ -49,6 +49,10 @@ CREATE TABLE IF NOT EXISTS order_tradeins (
  order_id INTEGER PRIMARY KEY REFERENCES orders(id),
  device_id INTEGER NOT NULL UNIQUE REFERENCES devices(id)
 );
+CREATE TABLE IF NOT EXISTS order_tradein_discounts (
+ order_id INTEGER PRIMARY KEY REFERENCES orders(id),
+ amount_cents INTEGER NOT NULL CHECK(amount_cents > 0)
+);
 CREATE TABLE IF NOT EXISTS installments (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  order_id INTEGER NOT NULL REFERENCES orders(id),
@@ -106,4 +110,17 @@ CREATE TABLE IF NOT EXISTS cash_receipts (
  reference TEXT NOT NULL UNIQUE,
  amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE IF NOT EXISTS profile_identity (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    given_names TEXT NOT NULL CHECK(length(trim(given_names)) BETWEEN 1 AND 50),
+    surnames TEXT NOT NULL CHECK(length(trim(surnames)) BETWEEN 1 AND 49)
+);
+
+CREATE TABLE IF NOT EXISTS profile_addresses (
+    client_id INTEGER PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE,
+    city TEXT NOT NULL CHECK(length(trim(city)) BETWEEN 1 AND 45),
+    street TEXT NOT NULL CHECK(length(trim(street)) BETWEEN 1 AND 75),
+    street_number TEXT NOT NULL CHECK(length(trim(street_number)) BETWEEN 1 AND 15),
+    reference TEXT NOT NULL CHECK(length(reference) <= 55)
 );

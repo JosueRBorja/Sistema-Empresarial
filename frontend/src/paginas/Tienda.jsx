@@ -93,7 +93,7 @@ export default function Shop({
       attempt.current = { signature: "", key: "" };
       setReceipt({
         ...result,
-        total,
+        total: result.total_cents ?? total,
         credit: values.payment_type === "CREDITO",
       });
       cerrarCarrito();
@@ -127,18 +127,13 @@ export default function Shop({
     <>
       <section className="shop-banner">
         <div>
-          <span className="eyebrow">OBJETOS PARA SUS PRIMERAS AVENTURAS</span>
           <h1>
-            Un mundo pequeño.
-            <br />
-            <span className="crayon-title">
-              Grandes historias<span>.</span>
-            </span>
+            Tecnología nueva y <span className="crayon-title">reacondicionada</span>
           </h1>
           <p>
-            Carritos, motos y pequeñas maravillas. Nuevos, recuperados y listos
-            para volver a jugar.
+            Encuentra computadoras, monitores, audio, componentes y accesorios para tu próximo equipo.
           </p>
+          <a className="button button--primary shop-explore" href="#productos">Explorar productos</a>
           <div className="shop-promises">
             <span>
               <Leaf size={16} /> Opciones reacondicionadas
@@ -177,11 +172,13 @@ export default function Shop({
           </button>
         </section>
       )}
-      <div className="shop-layout">
+      <div className="shop-layout" id="productos" tabIndex={-1}>
         <section>
-          <div className="filter-tabs shop-categories">
+          <h2 className="shop-catalog-title">Catálogo de productos</h2>
+          <div className="filter-tabs shop-categories" role="group" aria-label="Categorías">
             <button
               className={!category ? "selected" : ""}
+              aria-pressed={!category}
               onClick={() => setCategory("")}
             >
               Todos
@@ -194,6 +191,7 @@ export default function Shop({
               <button
                 key={c}
                 className={category === c ? "selected" : ""}
+                aria-pressed={category === c}
                 onClick={() => setCategory(c)}
               >
                 {c}
@@ -205,7 +203,7 @@ export default function Shop({
               <Search size={17} />
               <input
                 aria-label="Buscar productos"
-                placeholder="¿Qué aventura estás buscando?"
+                placeholder="Busca un equipo, componente o accesorio"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -230,7 +228,10 @@ export default function Shop({
             </select>
           </div>
           <div className="gallery-caption">
-            <span>{list.length} objetos para descubrir</span>
+            <span role="status">{loading ? "Cargando productos…" : error ? "" : `${list.length} ${list.length === 1 ? "producto encontrado" : "productos encontrados"}`}</span>
+            {(search || filter || category || sort !== "default") && (
+              <button className="text-link" onClick={() => { setSearch(""); setFilter(""); setCategory(""); setSort("default"); }}>Limpiar filtros</button>
+            )}
             {!shopper && (
               <button
                 className="text-link"
@@ -239,7 +240,6 @@ export default function Shop({
                 Abrir carrito ({cantidad})
               </button>
             )}
-            <span>Para jugar. Para durar.</span>
           </div>
           {loading ? (
             <Skeleton />

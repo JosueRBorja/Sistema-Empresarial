@@ -18,11 +18,12 @@ export const pagesByRole = {
     "trace",
     "clients",
     "users",
+    "network",
   ],
   client: ["catalog"],
-  sales: ["orders", "catalog", "devices", "trace", "clients"],
-  technician: ["workshop", "trace", "inventory"],
-  inventory: ["products", "inventory", "trace"],
+  sales: ["orders", "catalog", "devices", "trace", "clients", "network"],
+  technician: ["workshop", "trace", "inventory", "network"],
+  inventory: ["products", "inventory", "trace", "network"],
   finance: ["orders"],
 };
 export const can = (user, ...roles) =>

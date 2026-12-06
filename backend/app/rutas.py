@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from .base_datos import BASE, connection
 from .validaciones import ClientInput, DeviceInput, EvaluationInput, CloseInput
 from .servicios import get_device, event, evaluate, close_component
+from .almacen_evidencias import save_evidence, delete_evidence
 
 router = APIRouter(prefix='/api')
 UPLOADS = Path(os.environ.get('ECORAEE_UPLOADS', str(BASE / 'uploads')))
@@ -45,14 +46,18 @@ def delete_client(client_id: int):
 @router.get('/devices')
 def devices():
     with connection() as db:
-        return [dict(r) for r in db.execute('SELECT d.*, c.name AS client_name FROM devices d JOIN clients c ON c.id=d.client_id ORDER BY d.id DESC')]
+        return [dict(r) for r in db.execute('SELECT d.*, c.name AS client_name,v.classification FROM devices d JOIN clients c ON c.id=d.client_id JOIN vw_device_classification v ON v.device_id=d.id ORDER BY d.id DESC')]
 
 
 @router.post('/devices', status_code=201)
 def create_device(data: DeviceInput, request: Request):
     with connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        center = db.execute("SELECT * FROM centers WHERE kind='RECOLECCION' AND active=1 ORDER BY id LIMIT 1").fetchone()
+        if center is None or db.execute('SELECT count(*) FROM devices WHERE center_id=?', (center['id'],)).fetchone()[0] >= center['capacity']:
+            raise HTTPException(409, 'No hay capacidad en el centro de recepción.')
         code = 'RAEE-' + uuid.uuid4().hex[:8].upper()
-        cur = db.execute('INSERT INTO devices (code, model, category, client_id, notes) VALUES (?, ?, ?, ?, ?)', (code, data.model, data.category, data.client_id, data.notes))
+        cur = db.execute('INSERT INTO devices (code, model, category, client_id, notes,center_id,location) VALUES (?, ?, ?, ?, ?,?,?)', (code, data.model, data.category, data.client_id, data.notes, center['id'], center['name']))
         event(db, cur.lastrowid, 'Recepción', 'Equipo recibido en Showroom. ' + data.notes, request.state.user['name'])
         return dict(get_device(db, cur.lastrowid))
 
@@ -90,6 +95,9 @@ def delete_device(device_id: int):
 @router.post('/devices/{device_id}/workshop')
 def send_to_workshop(device_id: int, request: Request):
     with connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        if get_device(db, device_id)['active_transfer_id']:
+            raise HTTPException(409, 'Confirma o cancela la transferencia pendiente antes de enviar al taller.')
         if get_device(db, device_id)['status'] != 'RECEPCIONADO':
             raise HTTPException(409, 'El equipo ya fue enviado al taller.')
         db.execute("UPDATE devices SET status='EN_EVALUACION', location='Taller' WHERE id=?", (device_id,))
@@ -100,6 +108,9 @@ def send_to_workshop(device_id: int, request: Request):
 @router.post('/devices/{device_id}/evaluation', status_code=201)
 def create_evaluation(device_id: int, data: EvaluationInput, request: Request):
     with connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        if get_device(db, device_id)['active_transfer_id']:
+            raise HTTPException(409, 'Confirma o cancela la transferencia pendiente antes del diagnóstico.')
         data.technician = request.state.user['name']
         evaluate(db, device_id, data)
     return {'message': 'Diagnóstico y componentes registrados.'}
@@ -114,6 +125,7 @@ def components():
 @router.post('/components/{component_id}/close')
 def close(component_id: int, data: CloseInput, request: Request):
     with connection() as db:
+        db.execute('BEGIN IMMEDIATE')
         data.responsible = request.state.user['name']
         close_component(db, component_id, data)
     return {'message': 'Destino confirmado.'}
@@ -135,16 +147,18 @@ async def upload_evidence(device_id: int, request: Request):
     if not signatures[mime]:
         raise HTTPException(422, 'El contenido no coincide con el tipo de archivo.')
     filename = uuid.uuid4().hex + extensions[mime]
-    path = UPLOADS / filename
+    stored = False
     try:
         with connection() as db:
             device = get_device(db, device_id)
             if device['status'] == 'CERRADO':
                 raise HTTPException(409, 'El expediente ya está cerrado.')
-            path.write_bytes(data)
+            save_evidence(UPLOADS, filename, data, mime)
+            stored = True
             db.execute('INSERT INTO evidence (device_id, filename) VALUES (?, ?)', (device_id, filename))
-            event(db, device_id, 'Evidencia', 'Archivo local adjuntado al expediente.', request.state.user['name'])
+            event(db, device_id, 'Evidencia', 'Archivo adjuntado al expediente.', request.state.user['name'])
     except Exception:
-        path.unlink(missing_ok=True)
+        if stored:
+            delete_evidence(UPLOADS, filename)
         raise
     return {'filename': filename}

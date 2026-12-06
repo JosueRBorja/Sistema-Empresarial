@@ -7,7 +7,8 @@ import "./tienda.css";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-500.css";
 import "./tema-galeria.css";
-import "./tema-crayones.css";
+import "./tema-tecnologia.css";
+import "./tema-uide.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
