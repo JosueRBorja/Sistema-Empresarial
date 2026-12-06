@@ -2,6 +2,10 @@
 
 Aplicación local con React, FastAPI y SQLite para vender tecnología, gestionar inventario y crédito de demostración y conservar la trazabilidad de equipos recuperados. Marca y catálogo ficticios; no procesa cobros reales. AWS queda pendiente hasta que el propietario solicite el despliegue.
 
+## Vista de la tienda
+
+![Pantalla de inicio de AWStore con los filtros del catálogo](docs/captura-awstore.png)
+
 ## Ejecutar en Visual Studio Code (Windows)
 
 Requisitos: Python 3.11+ y Node.js 20.19+ o 22.12+. Abre esta carpeta en VS Code. Si tu terminal ya termina en `Sistema-Empresarial`, no vuelvas a ejecutar `cd Sistema-Empresarial`.
