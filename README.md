@@ -1,4 +1,4 @@
-# AWStore · Tecnología circular
+# Sistema Empresarial · EcoRAEE Cloud (AWStore)
 
 Aplicación local con React, FastAPI y SQLite para vender tecnología, gestionar inventario y crédito de demostración y conservar la trazabilidad de equipos recuperados. Marca y catálogo ficticios; no procesa cobros reales. AWS queda pendiente hasta que el propietario solicite el despliegue.
 
@@ -66,6 +66,18 @@ Se conservan los correos demo originales para que el cambio de marca no invalide
 - Cliente: solicitar recolección desde «Reciclar equipo» y consultar únicamente sus solicitudes y compras.
 
 Fotos PNG/JPG/WebP de hasta 5 MB y 16 megapíxeles. El servidor normaliza el contenido a JPEG y elimina metadatos. Sin foto se muestra una ilustración tecnológica o avatar. Las evidencias RAEE se adjuntan por separado; una foto comercial no sustituye la evidencia de cierre.
+
+## Cómo seguir el código
+
+| Flujo | Archivos para empezar | Qué ocurre |
+| --- | --- | --- |
+| Compra de contado | [Tienda](frontend/src/paginas/Tienda.jsx), [rutas comerciales](backend/app/rutas_negocio.py) y [reglas comerciales](backend/app/servicios_negocio.py) | El checkout crea y confirma el pedido, descuenta existencias y guarda la referencia de demostración. Una clave por intento evita duplicados. |
+| Crédito y cuotas | [Pantalla de ventas y finanzas](frontend/src/paginas/VentasFinanzas.jsx) y [reglas comerciales](backend/app/servicios_negocio.py) | Finanzas decide la solicitud y el plazo. Al aprobar, la API confirma el pedido y genera las cuotas. Los abonos se registran sobre una cuota. |
+| Canje y trazabilidad | [Rutas comerciales](backend/app/rutas_negocio.py), [rutas RAEE](backend/app/rutas.py) y [reglas de trazabilidad](backend/app/servicios.py) | Ventas recibe el equipo vinculado al pedido. El taller registra el diagnóstico y las piezas, y el expediente conserva el historial y los destinos. |
+| Acceso del personal | [Seguridad](backend/app/seguridad.py) y [esquema comercial](database/negocio.sql) | La API comprueba la sesión y el rol antes de ejecutar las operaciones de cada departamento. |
+
+Con el backend iniciado, abre [Swagger UI](http://127.0.0.1:8000/docs) para consultar los parámetros y las respuestas de la API. Para revisar cómo se verifican estos recorridos, empieza con [las pruebas de integración](backend/tests).
+
 
 ## Datos existentes y migraciones
 
