@@ -17,7 +17,7 @@ from backend.app.base_datos import connection
 class WorkflowTests(unittest.TestCase):
     def test_complete_workflow_and_constraints(self):
         with TestClient(app) as client:
-            self.assertEqual(client.post('/api/auth/login', json={'email': 'admin@ecoraee.local', 'password': 'Demo12345!'}).status_code, 200)
+            self.assertEqual(client.post('/api/auth/login', json={'terms_accepted': True, 'email': 'admin@ecoraee.local', 'password': 'Demo12345!'}).status_code, 200)
             generator = {'name': 'Generador de prueba', 'document': 'PRUEBA-101', 'phone': '', 'address': 'Sector de prueba'}
             response = client.post('/api/clients', json=generator)
             self.assertEqual(response.status_code, 201)

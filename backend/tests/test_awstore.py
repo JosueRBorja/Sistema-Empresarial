@@ -63,19 +63,19 @@ class AWStoreTests(unittest.TestCase):
 
     def test_cross_site_mutations_and_login_flood_are_denied(self):
         with TestClient(app) as client:
-            response = client.post('/api/auth/login',json={'email':'admin@ecoraee.local','password':'Demo12345!'},headers={'origin':'https://untrusted.invalid'})
+            response = client.post('/api/auth/login',json={'terms_accepted': True, 'email':'admin@ecoraee.local','password':'Demo12345!'},headers={'origin':'https://untrusted.invalid'})
             self.assertEqual(response.status_code,403)
             for _ in range(10):
-                self.assertEqual(client.post('/api/auth/login',json={'email':'limiter@example.test','password':'incorrecta'}).status_code,401)
-            self.assertEqual(client.post('/api/auth/login',json={'email':'limiter@example.test','password':'incorrecta'}).status_code,429)
+                self.assertEqual(client.post('/api/auth/login',json={'terms_accepted': True, 'email':'limiter@example.test','password':'incorrecta'}).status_code,401)
+            self.assertEqual(client.post('/api/auth/login',json={'terms_accepted': True, 'email':'limiter@example.test','password':'incorrecta'}).status_code,429)
 
     def test_single_login_assigns_database_role_for_all_accounts(self):
         with TestClient(app) as client:
             for email, role in [('admin','admin'),('cliente','client'),('ventas','sales'),('tecnico','technician'),('inventario','inventory'),('finanzas','finance')]:
-                response = client.post('/api/auth/login', json={'email': email.upper() + '@ECORAEE.LOCAL', 'password': 'Demo12345!'})
+                response = client.post('/api/auth/login', json={'terms_accepted': True, 'email': email.upper() + '@ECORAEE.LOCAL', 'password': 'Demo12345!'})
                 self.assertEqual(response.status_code, 200, response.text)
                 self.assertEqual(response.json()['role'], role)
-            self.assertEqual(client.post('/api/auth/login', json={'email': 'admin@ecoraee.local', 'password': 'Demo12345!', 'role': 'admin'}).status_code, 422)
+            self.assertEqual(client.post('/api/auth/login', json={'terms_accepted': True, 'email': 'admin@ecoraee.local', 'password': 'Demo12345!', 'role': 'admin'}).status_code, 422)
 
     def test_product_photo_public_profile_private_and_invalid_image_rejected(self):
         with TestClient(app) as client:

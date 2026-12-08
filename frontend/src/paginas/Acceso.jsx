@@ -12,11 +12,15 @@ export default function Access({ initialMode = "login", onLogin, onBack }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   async function submit(e) {
-    e.preventDefault(); setBusy(true); setError("");
+    e.preventDefault();
+    if (!termsAccepted || busy) return;
+    setBusy(true); setError("");
+    const credentials = { email, password, terms_accepted: termsAccepted };
     try {
       onLogin(await api(`/auth/${mode}`, {
-        method: "POST", body: mode === "register" ? { name, email, password } : { email, password },
+        method: "POST", body: mode === "register" ? { name, ...credentials } : credentials,
       }));
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -34,6 +38,7 @@ export default function Access({ initialMode = "login", onLogin, onBack }) {
         <button type="button" key={key} aria-pressed={mode === key} disabled={busy} onClick={() => {
           if (mode === key) return;
           setMode(key); setError(""); setPassword(""); setShowPassword(false);
+          setTermsAccepted(false);
         }}>{label}</button>)}</div>
       <form onSubmit={submit}>
         {mode === "register" && <Field label="Nombre" autoComplete="name" required minLength={3} maxLength={100} value={name} onChange={e => setName(e.target.value)} />}
@@ -44,8 +49,22 @@ export default function Access({ initialMode = "login", onLogin, onBack }) {
           {showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
         </button>
         {mode === "register" && <p className="access-password-hint">Usa al menos 8 caracteres.</p>}
+        <div className="access-agreement">
+          <details>
+            <summary>Términos de uso y aviso de privacidad</summary>
+            <div className="access-agreement-content">
+              <p><strong>Términos de uso.</strong> AWStore es una demostración de tienda y gestión de equipos usados. Las compras y el crédito son simulados. Usa tu propia cuenta y mantén tu contraseña en privado.</p>
+              <p><strong>Datos de tu cuenta.</strong> Usamos tu nombre y correo para identificar tu cuenta, una versión protegida de tu contraseña para verificarla y una cookie de sesión para mantenerte conectado.</p>
+              <p><strong>Datos que proporcionas al usar la tienda.</strong> Si agregas datos de contacto, haces un pedido o solicitas entregar un equipo, usamos esa información para gestionar la operación y mostrar su historial. El personal autorizado puede consultar los datos necesarios para atenderla. Usa datos de prueba en esta demostración y evita incluir información bancaria o documentos personales.</p>
+            </div>
+          </details>
+          <label className="access-agreement-choice">
+            <input type="checkbox" required checked={termsAccepted} disabled={busy} onChange={e => setTermsAccepted(e.target.checked)} />
+            <span>Acepto los términos de uso y confirmo que he leído el aviso de privacidad. (Obligatorio)</span>
+          </label>
+        </div>
         {error && <p className="error" role="alert">{error}</p>}
-        <Button className="access-submit" disabled={busy}>{busy ? "Un momento…" : mode === "register" ? "Crear cuenta" : "Entrar"}</Button>
+        <Button className="access-submit" disabled={busy || !termsAccepted}>{busy ? "Un momento…" : mode === "register" ? "Crear cuenta" : "Entrar"}</Button>
       </form>
       </section>
     </div>

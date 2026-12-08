@@ -5,7 +5,7 @@ import secrets
 import time
 import unicodedata
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 from .base_datos import connection
 from .validaciones import Input
 from typing import Literal
@@ -49,15 +49,18 @@ def require_roles(*roles):
     return dependency
 
 
-class LoginInput(Input):
+class AccessInput(Input):
     email: str = Field(min_length=5, max_length=120, pattern=r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+    terms_accepted: StrictBool = False
+
+
+class LoginInput(AccessInput):
     password: str = Field(min_length=1, max_length=128)
     portal: Literal['client', 'staff'] | None = None
 
 
-class RegisterInput(Input):
+class RegisterInput(AccessInput):
     name: str = Field(min_length=3, max_length=100)
-    email: str = Field(min_length=5, max_length=120, pattern=r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
     password: str = Field(min_length=8, max_length=128)
 
 
@@ -71,6 +74,8 @@ def start_session(db, user, response):
 
 @router.post('/register', status_code=201)
 def register(data: RegisterInput, response: Response):
+    if not data.terms_accepted:
+        raise HTTPException(403, 'Acepta los términos y el aviso de privacidad para crear tu cuenta.')
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')
         if db.execute('SELECT 1 FROM users WHERE email=?', (data.email.lower(),)).fetchone():
@@ -85,6 +90,8 @@ def register(data: RegisterInput, response: Response):
 
 @router.post('/login')
 def login(data: LoginInput, response: Response, request: Request):
+    if not data.terms_accepted:
+        raise HTTPException(403, 'Acepta los términos y el aviso de privacidad para iniciar sesión.')
     key = hashlib.sha256((data.email.lower() + '|' + (request.client.host if request.client else 'local')).encode()).hexdigest()
     now = int(time.time())
     # Los fallos se conservan en una transacción independiente del resultado HTTP.

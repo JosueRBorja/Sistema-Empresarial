@@ -18,7 +18,7 @@ def main():
         from backend.app.principal import app
         results = {}
         with TestClient(app) as client:
-            login = client.post('/api/auth/login',json={'email':'admin@ecoraee.local','password':'Demo12345!'})
+            login = client.post('/api/auth/login',json={'terms_accepted': True, 'email':'admin@ecoraee.local','password':'Demo12345!'})
             if login.status_code != 200: raise RuntimeError(login.text)
             for endpoint in ('/api/catalog','/api/network','/api/circular-metrics'):
                 client.get(endpoint)

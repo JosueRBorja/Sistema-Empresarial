@@ -187,6 +187,11 @@ input:read-only, textarea:read-only { background-color: #f3f4f7; color: #485368;
 .access-form-card .field input { width: 100%; min-height: 46px; border-radius: 10px; font-size: 16px; }
 .access-password-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 0; border: 0; color: var(--uide-wine); background: transparent; cursor: pointer; }
 .access-password-hint { margin: 0; color: var(--muted); font-size: 14px; }
+.access-agreement { margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+.access-agreement summary { color: var(--uide-wine); font-weight: 600; cursor: pointer; }
+.access-agreement-content { color: var(--muted); line-height: 1.5; }
+.access-agreement-choice { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; cursor: pointer; }
+.access-agreement-choice input { flex-shrink: 0; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--uide-wine); }
 .access-form-card .access-submit { width: 100%; min-height: 46px; margin-top: 12px; }
 .workspace-profile {
   align-items: center;

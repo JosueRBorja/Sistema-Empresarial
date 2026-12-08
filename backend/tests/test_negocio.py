@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 
 def login(client, account):
-    response = client.post('/api/auth/login', json={'email': account + '@ecoraee.local', 'password': 'Demo12345!'})
+    response = client.post('/api/auth/login', json={'terms_accepted': True, 'email': account + '@ecoraee.local', 'password': 'Demo12345!'})
     assert response.status_code == 200, response.text
 
 

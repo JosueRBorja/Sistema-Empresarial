@@ -6,8 +6,23 @@ from fastapi.testclient import TestClient
 
 
 class StorefrontTests(unittest.TestCase):
+    def test_access_requires_explicit_acceptance_before_creating_session(self):
+        credentials = {'email': 'admin@ecoraee.local', 'password': 'Demo12345!'}
+        registration = {'name': 'Visitante de prueba', 'email': 'terms-gate@example.test', 'password': 'ClaveDemo123!'}
+        with TestClient(app) as client:
+            for route, data in (('login', credentials), ('register', registration)):
+                with self.subTest(route=route):
+                    self.assertEqual(client.post(f'/api/auth/{route}', json=data).status_code, 403)
+                    self.assertEqual(client.post(f'/api/auth/{route}', json={**data, 'terms_accepted': False}).status_code, 403)
+                    self.assertEqual(client.post(f'/api/auth/{route}', json={**data, 'terms_accepted': 'true'}).status_code, 422)
+                    self.assertEqual(client.get('/api/auth/me').status_code, 401)
+            self.assertEqual(client.post('/api/auth/login', json={**credentials, 'terms_accepted': True}).status_code, 200)
+            client.post('/api/auth/logout')
+            response = client.post('/api/auth/register', json={**registration, 'terms_accepted': True})
+            self.assertEqual(response.status_code, 201, response.text)
+
     def register(self, client, email):
-        data = {'name': 'Visitante de prueba', 'email': email, 'password': 'ClaveDemo123!'}
+        data = {'terms_accepted': True, 'name': 'Visitante de prueba', 'email': email, 'password': 'ClaveDemo123!'}
         response = client.post('/api/auth/register', json=data)
         self.assertEqual(response.status_code, 201, response.text)
         self.assertEqual(response.json()['role'], 'client')
@@ -77,13 +92,13 @@ class StorefrontTests(unittest.TestCase):
             client.cookies.set('ecoraee_session', previous_cookie)
             self.assertEqual(client.get('/api/auth/me').status_code, 401)
             client.cookies.clear()
-            self.assertEqual(client.post('/api/auth/login', json={'email': data['email'], 'password': data['password']}).status_code, 401)
+            self.assertEqual(client.post('/api/auth/login', json={'terms_accepted': True, 'email': data['email'], 'password': data['password']}).status_code, 401)
             login(client, 'admin')
             self.assertEqual(client.post(f"/api/users/{account['id']}/toggle").status_code, 200)
             edited = {'name': 'Empleado de prueba', 'email': data['email'], 'role': 'sales', 'client_id': None}
             self.assertEqual(client.put(f"/api/users/{account['id']}", json=edited).status_code, 200)
             client.post('/api/auth/logout')
-            credentials = {'email': data['email'], 'password': data['password'], 'portal': 'client'}
+            credentials = {'terms_accepted': True, 'email': data['email'], 'password': data['password'], 'portal': 'client'}
             self.assertEqual(client.post('/api/auth/login', json=credentials).status_code, 200)
             self.assertEqual(client.post('/api/auth/login', json={**credentials, 'portal': 'staff'}).status_code, 200)
             self.assertEqual(client.get('/api/auth/me').json()['role'], 'sales')
