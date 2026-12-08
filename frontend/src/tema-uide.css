@@ -187,6 +187,21 @@ input:read-only, textarea:read-only { background-color: #f3f4f7; color: #485368;
 .access-form-card .field input { width: 100%; min-height: 46px; border-radius: 10px; font-size: 16px; }
 .access-password-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 0; border: 0; color: var(--uide-wine); background: transparent; cursor: pointer; }
 .access-password-hint { margin: 0; color: var(--muted); font-size: 14px; }
+.field-prefixed { position: relative; }
+.field-prefixed > span { position: absolute; inset-inline-start: 16px; top: 50%; transform: translateY(-50%); border-inline-end: 1px solid var(--line); padding-inline-end: 10px; color: var(--uide-blue); font-weight: 600; }
+.field .field-prefixed > input { width: 100%; padding-inline-start: 78px; }
+.network-navigation { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.network-settings > summary, .network-row-edit > summary { cursor: pointer; color: var(--uide-wine); font-weight: 600; }
+.network-settings > .network-grid, .network-row-edit { margin-top: 10px; }
+.network-row-edit form { min-width: min(220px, 60vw); padding-block: 8px; }
+.network-route-stops { display: flex; flex-wrap: wrap; gap: 12px 32px; padding-inline-start: 0; list-style-position: inside; }
+.network-route-stops li { position: relative; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); }
+.network-route-stops li + li::before { content: "→"; position: absolute; inset-inline-start: -25px; top: 10px; color: var(--uide-wine); }
+@media (max-width: 640px) {
+  .network-route-stops { flex-direction: column; gap: 22px; }
+  .network-route-stops li + li::before { content: "↓"; inset-inline-start: 14px; top: -23px; }
+}
+.network-route-stops li span { display: block; color: var(--muted); font-size: .85rem; }
 .access-agreement { margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
 .access-agreement summary { color: var(--uide-wine); font-weight: 600; cursor: pointer; }
 .access-agreement-content { color: var(--muted); line-height: 1.5; }

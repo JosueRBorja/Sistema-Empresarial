@@ -108,6 +108,13 @@ class AWStoreTests(unittest.TestCase):
             origin = client.post('/api/centers', json={'name':'Origen prueba logística','kind':'RECOLECCION','capacity':10}).json()['id']
             target = client.post('/api/centers', json={'name':'Destino prueba logística','kind':'TALLER','capacity':10}).json()['id']
             edge = client.post('/api/network/edges', json={'source_id':origin,'target_id':target,'capacity':2}).json()['id']
+            self.assertEqual(client.patch(f'/api/centers/{origin}/address', json={'address': 'Calle de prueba 15, Quito'}).status_code, 204)
+            self.assertEqual(client.patch(f'/api/network/edges/{edge}/distance', json={'distance_km': 4.25}).status_code, 204)
+            network = client.get('/api/network').json()
+            self.assertEqual(next(node for node in network['nodes'] if node['id'] == origin)['address'], 'Calle de prueba 15, Quito')
+            self.assertEqual(next(item for item in network['edges'] if item['id'] == edge)['distance_km'], 4.25)
+            self.assertEqual(client.patch(f'/api/centers/{origin}/address', json={'address': 'Calle de prueba 16, Quito'}).status_code, 204)
+            self.assertIsNone(next(item for item in client.get('/api/network').json()['edges'] if item['id'] == edge)['distance_km'])
             batch = {'client_id':1,'center_id':origin,'devices':[{'model':f'Laptop lote {i}','category':'Computadoras','client_id':1} for i in range(3)]}
             response = client.post('/api/batches', json=batch)
             self.assertEqual(response.status_code, 201, response.text)

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Button from "../atomos/Boton";
 import Field from "../moleculas/CampoFormulario";
+import EcuadorPhone from "../moleculas/TelefonoEcuador";
 import EmptyState from "../moleculas/EstadoVacio";
 import { money } from "../../utilidades/dinero";
 
@@ -69,7 +70,7 @@ export default function CartPanel({
       tradein_discount_cents: discount,
       delivery_mode: deliveryMode,
       delivery_address: deliveryMode === "ENTREGA" ? address : "",
-      contact_phone: phone,
+      contact_phone: shopper && phone ? `+593${phone}` : "",
       demo_payment_confirmed: confirmed,
     });
   }
@@ -179,16 +180,7 @@ export default function CartPanel({
                       onChange={(e) => setAddress(e.target.value)}
                     />
                   )}
-                  <Field
-                    label="Teléfono de contacto"
-                    type="tel"
-                    autoComplete="tel"
-                    required
-                    minLength={7}
-                    maxLength={25}
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                  />
+                  <EcuadorPhone label="Teléfono de contacto" required value={phone} onChange={setPhone} />
                   <p className="section-hint">
                     {deliveryMode === "RETIRO"
                       ? "Te esperamos en AWStore. Ventas confirmará la entrega de tu compra."

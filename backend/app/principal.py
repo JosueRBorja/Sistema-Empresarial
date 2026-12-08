@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi import Depends
 from .almacen_evidencias import evidence_response
-from .base_datos import initialize, connection
+from .base_datos import initialize, connection, NETWORK_COLUMNS
 from .rutas import router, UPLOADS
 from .seguridad import router as auth_router, seed_business, authorize_raee, require_roles
 from .rutas_negocio import router as business_router
@@ -36,6 +36,10 @@ async def lifespan(app):
     else:
         import psycopg
         app.add_exception_handler(psycopg.IntegrityError, integrity_error)
+        with connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            for table, (column, definition) in NETWORK_COLUMNS.items():
+                db.execute(f'ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {definition}')
     yield
 
 

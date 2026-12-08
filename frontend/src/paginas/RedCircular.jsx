@@ -7,6 +7,8 @@ import Skeleton from "../componentes/atomos/EsqueletoCarga";
 import { can } from "../utilidades/permisos";
 import Collections from "../componentes/organismos/Recolecciones";
 import SolicitudesRecoleccion from "../componentes/organismos/SolicitudesRecoleccion";
+import CenterRoutes from "../componentes/organismos/RutasCentros";
+import NetworkDirectory from "../componentes/organismos/DirectorioCentros";
 
 const centerLabels = {
   RECOLECCION: "Recolección",
@@ -24,6 +26,7 @@ export default function Network({ user, devices, clients, onChanged, notify }) {
   const [error, setError] = useState(""), [busy, setBusy] = useState(false), [result, setResult] = useState(null);
   const [values, setValues] = useState({ source_id: "", sink_id: "", period: new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit" }).format(new Date()), scenario: "Capacidad actual", capacity_factor: "1", center_name: "", kind: "RECOLECCION", center_capacity: "100", edge_source: "", edge_target: "", edge_capacity: "20", client_id: "", center_id: "", collection_id: "", models: "", edge_id: "" });
   const [selected, setSelected] = useState([]);
+  const [section, setSection] = useState("routes");
   const [unitsPerModel, setUnitsPerModel] = useState("1");
   const nodes = network.data?.nodes || [], edges = network.data?.edges || [], runs = network.data?.runs || [];
   const chosenEdge = edges.find(e => e.id === Number(values.edge_id));
@@ -37,18 +40,28 @@ export default function Network({ user, devices, clients, onChanged, notify }) {
   const submit = action => e => { e.preventDefault(); perform(action, "Operación guardada."); };
   return <>
     <section className="page-heading"><div><div className="eyebrow">LOGÍSTICA Y OPTIMIZACIÓN</div><h1>Centros y traslados</h1><p>Consulta dónde están los equipos, qué rutas existen y cuántas unidades pueden moverse al mes.</p></div></section>
+    <nav className="filter-tabs network-navigation" aria-label="Secciones de logística">
+      {[["routes", "Centros y rutas"], ...(can(user, "inventory") ? [["capacity", "Capacidad"]] : []), ["operations", "Traslados y recepción"], ["tracking", "Seguimiento"]].map(([key, title]) =>
+        <button key={key} type="button" className={section === key ? "selected" : ""} aria-pressed={section === key} onClick={() => { setSection(key); setError(""); }}>{title}</button>)}
+    </nav>
+    <div hidden={section !== "tracking"}>
     {can(user, "sales") && <SolicitudesRecoleccion onApproved={collections.reload} onReceived={() => {
       collections.reload();
       network.reload();
       metrics.reload();
       onChanged();
     }} />}
-    {(error || network.error || transfers.error || metrics.error) && <p className="error" role="alert">{error || network.error || transfers.error || metrics.error}</p>}
     <section className="network-grid"><article className="panel network-card"><span className="eyebrow">TRAZABILIDAD COMPLETA</span><h2>{metrics.data.traceability_percent || 0}%</h2><p>{metrics.data.closed || 0} {metrics.data.closed === 1 ? "expediente cerrado" : "expedientes cerrados"} de {metrics.data.devices || 0} en total.</p></article><article className="panel network-card"><span className="eyebrow">CLASIFICACIÓN DE EQUIPOS</span>{(metrics.data.classification || []).map(c => <p key={c.classification}>{c.classification}: {c.quantity}</p>)}</article><article className="panel network-card"><span className="eyebrow">DESTINOS CONFIRMADOS</span>{(metrics.data.destinations || []).map(d => <p key={d.destination_type}>{d.destination_type}: {d.quantity} {d.quantity === 1 ? "pieza" : "piezas"}</p>)}</article></section>
+    {can(user, "sales", "inventory") && <section className="panel padded business-section"><Collections user={user} clients={clients} /></section>}
+    </div>
+    {(error || network.error || transfers.error || metrics.error) && <p className="error" role="alert">{error || network.error || transfers.error || metrics.error}</p>}
     {network.loading ? <Skeleton /> : <>
-      <section className="network-grid">{nodes.map(n => <article className="panel network-card" key={n.id}><span className="eyebrow">{centerLabels[n.kind] || n.kind}</span><h2>{n.name}</h2><p>{n.inventory} equipos en inventario · capacidad {n.capacity}</p></article>)}</section>
-      <section className="panel padded business-section"><h2>Conexiones de la red</h2><div className="table-scroll"><table><thead><tr><th>Origen</th><th>Destino</th><th>Capacidad mensual</th></tr></thead><tbody>{edges.map(e => <tr key={e.id}><td>{e.source_name}</td><td>{e.target_name}</td><td>{e.capacity} equipos</td></tr>)}</tbody></table></div></section>
-      <section className="network-grid business-section">
+      <div hidden={section !== "routes"}>
+        <CenterRoutes nodes={nodes} edges={edges} />
+        <NetworkDirectory nodes={nodes} edges={edges} labels={centerLabels} editable={can(user)} busy={busy} perform={perform} />
+      </div>
+      <div hidden={section !== "capacity"}>
+      <section className="business-section">
         {can(user, "inventory") && <form className="panel network-card" onSubmit={submit(async () => setResult(await api("/network/analyze", { method: "POST", body: { source_id: Number(values.source_id), sink_id: Number(values.sink_id), scenario: values.scenario, period: values.period, capacity_factor: Number(values.capacity_factor) } })))}><h2>Análisis de capacidad</h2>
           {nodeSelect("Origen", "source_id")}{nodeSelect("Centro de destino", "sink_id")}
           <Field label="Mes del escenario" type="month" required {...field("period")} />
@@ -56,18 +69,31 @@ export default function Network({ user, devices, clients, onChanged, notify }) {
           <Field label="Escala de capacidad (simulación)" as="select" {...field("capacity_factor")}><option value="1">1× · capacidad disponible actual</option><option value="2">2× · ampliar capacidad</option><option value="3">3× · ampliar capacidad</option></Field>
           <p className="section-hint">Edmonds-Karp con límites por centro y conexión. La simulación conserva las capacidades operativas.</p><Button disabled={busy}>Calcular flujo y corte mínimo</Button>
         </form>}
-        {can(user) && <form className="panel network-card" onSubmit={submit(() => api("/centers", { method: "POST", body: { name: values.center_name, kind: values.kind, capacity: Number(values.center_capacity) } }))}><h2>Nuevo centro</h2>
-          <Field label="Nombre" required minLength={3} maxLength={100} {...field("center_name")} />
-          <Field label="Tipo" as="select" {...field("kind")}>{["RECOLECCION", "TALLER", "RECICLAJE", "DISPOSICION", "BENEFICIARIO"].map(k => <option key={k} value={k}>{centerLabels[k]}</option>)}</Field>
-          <Field label="Capacidad (equipos)" type="number" required min={1} max={1000000} step={1} {...field("center_capacity")} /><Button disabled={busy}>Guardar centro</Button>
-        </form>}
-        {can(user) && <form className="panel network-card" onSubmit={submit(() => api("/network/edges", { method: "POST", body: { source_id: Number(values.edge_source), target_id: Number(values.edge_target), capacity: Number(values.edge_capacity) } }))}><h2>Nueva conexión</h2>
-          {nodeSelect("Centro de origen", "edge_source")}{nodeSelect("Centro de destino", "edge_target")}
-          <Field label="Capacidad por mes" type="number" required min={1} max={1000000} step={1} {...field("edge_capacity")} /><Button disabled={busy}>Guardar conexión</Button>
-        </form>}
       </section>
+      </div>
+      <div hidden={section !== "routes"}>
+      {can(user) && <details className="panel padded business-section network-settings">
+      <summary>Crear centro o conexión</summary>
+      <section className="network-grid">
+        <form className="panel network-card" onSubmit={submit(() => api("/centers", { method: "POST", body: { name: values.center_name, kind: values.kind, capacity: Number(values.center_capacity), address: values.center_address } }))}><h2>Nuevo centro</h2>
+          <Field label="Nombre" required minLength={3} maxLength={100} {...field("center_name")} />
+          <Field label="Dirección (calle, número y ciudad)" required minLength={5} maxLength={250} value={values.center_address || ""} onChange={field("center_address").onChange} />
+          <Field label="Tipo" as="select" {...field("kind")}>{Object.entries(centerLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Field>
+          <Field label="Capacidad (equipos)" type="number" required min={1} max={1000000} step={1} {...field("center_capacity")} /><Button disabled={busy}>Guardar centro</Button>
+        </form>
+        <form className="panel network-card" onSubmit={submit(() => api("/network/edges", { method: "POST", body: { source_id: Number(values.edge_source), target_id: Number(values.edge_target), capacity: Number(values.edge_capacity), distance_km: values.edge_distance ? Number(values.edge_distance) : null } }))}><h2>Nueva conexión</h2>
+          {nodeSelect("Centro de origen", "edge_source")}{nodeSelect("Centro de destino", "edge_target")}
+          <Field label="Distancia por carretera (km)" type="number" min={0.01} max={100000} step={0.01} value={values.edge_distance || ""} onChange={field("edge_distance").onChange} />
+          <Field label="Capacidad por mes" type="number" required min={1} max={1000000} step={1} {...field("edge_capacity")} /><Button disabled={busy}>Guardar conexión</Button>
+        </form>
+      </section>
+      </details>}
+      </div>
+      <div hidden={section !== "capacity"}>
       {result && <section className="panel padded business-section" aria-live="polite"><h2>Flujo máximo: {result.max_flow} equipos por mes</h2><p>Capacidad del corte mínimo: {result.cut_capacity}. Conexiones críticas: {result.min_cut_edges.join(", ") || "ninguna"}. Centros limitantes: {result.bottleneck_centers.map(id => nodes.find(n => n.id === id)?.name).join(", ") || "ninguno"}.</p><div className="table-scroll"><table><thead><tr><th>Conexión</th><th>Flujo</th><th>Capacidad</th><th>Utilización</th></tr></thead><tbody>{result.edges.map(e => <tr key={e.id}><td>{nodes.find(n => n.id === e.source_id)?.name} → {nodes.find(n => n.id === e.target_id)?.name}</td><td>{e.flow}</td><td>{e.capacity}</td><td>{e.capacity ? Math.round(e.flow / e.capacity * 100) : 0}% {e.saturated ? "· saturada" : ""}</td></tr>)}</tbody></table></div></section>}
       <section className="panel padded business-section"><h2>Comparación de escenarios</h2><div className="table-scroll"><table><thead><tr><th>Escenario</th><th>Mes</th><th>Flujo máximo</th><th>Corte mínimo</th></tr></thead><tbody>{runs.map(r => { const data = JSON.parse(r.result_json); return <tr key={r.id}><td>{r.scenario}</td><td>{r.period}</td><td>{data.max_flow}</td><td>{data.cut_capacity}</td></tr>; })}</tbody></table></div></section>
+      </div>
+      <div hidden={section !== "operations"}>
       <section className="network-grid business-section">
         {can(user, "sales") && <form className="panel network-card" onSubmit={submit(async () => {
           const models = values.models.split("\n").map(m => m.trim()).filter(Boolean);
@@ -89,7 +115,7 @@ export default function Network({ user, devices, clients, onChanged, notify }) {
         </form>}
       </section>
       <section className="panel padded business-section"><h2>Transferencias y recepciones</h2><div className="table-scroll"><table><thead><tr><th>N.º</th><th>Trayecto</th><th>Mes</th><th>Equipos</th><th>Estado</th><th>Acción</th></tr></thead><tbody>{transfers.data.map(t => <tr key={t.id}><td>{t.id}</td><td>{t.source_name} → {t.target_name}</td><td>{t.period}</td><td>{t.quantity}</td><td>{t.status}</td><td>{t.status === "PENDIENTE" && can(user, "inventory") && <div className="row-actions"><Button disabled={busy} onClick={() => perform(() => api(`/transfers/${t.id}/confirm`, { method: "POST" }), "Recepción confirmada.")}>Confirmar recepción</Button><Button variant="secondary" disabled={busy} onClick={() => perform(() => api(`/transfers/${t.id}/cancel`, { method: "POST" }), "Transferencia cancelada.")}>Cancelar</Button></div>}</td></tr>)}</tbody></table></div></section>
-      {can(user, "sales", "inventory") && <section className="panel padded business-section"><Collections user={user} clients={clients} /></section>}
+      </div>
     </>}
   </>;
 }

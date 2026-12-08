@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowLeft, Camera, ChevronRight, LockKeyhole, MapPin, UserRound } from "lucide-react";
 import PhotoField from "../moleculas/FotoCampo";
 import Field from "../moleculas/CampoFormulario";
+import EcuadorPhone, { nationalPhone } from "../moleculas/TelefonoEcuador";
 import { ResourcePhoto } from "../moleculas/IlustracionProducto";
 import Button from "../atomos/Boton";
 import { api } from "../../servicios/api";
@@ -10,12 +11,6 @@ import { roleLabels } from "../../utilidades/permisos";
 
 const emptyAddress = { city: "", street: "", street_number: "", reference: "" };
 const namePattern = String.raw`\p{L}[\p{L}\p{M} '’\-]*`;
-
-function localPhone(value = "") {
-  const compact = value.replace(/[ ().-]/g, "");
-  if (compact.startsWith("+593")) return compact.slice(4);
-  return compact.replace(/^0(?=[0-9]{8,9}$)/, "");
-}
 
 export default function Profile({ user, onUpdated }) {
   const profile = useResource("/auth/profile");
@@ -47,7 +42,7 @@ export default function Profile({ user, onUpdated }) {
     setMessage("");
     setNames(profile.data?.identity?.given_names || "");
     setSurnames(profile.data?.identity?.surnames || "");
-    setPhone(localPhone(profile.data?.contact?.phone || ""));
+    setPhone(nationalPhone(profile.data?.contact?.phone || ""));
     setAddress(profile.data?.contact?.address_parts || emptyAddress);
     setFile(null);
     setRemove(false);
@@ -112,7 +107,7 @@ export default function Profile({ user, onUpdated }) {
         <Field label="Correo de acceso" type="email" readOnly value={user.email} />
       </>}
       {section === "contact" && <>
-        <Field label="Teléfono (+593)" type="tel" inputMode="numeric" maxLength={9} pattern="[0-9]{9}" title="Escribe exactamente 9 dígitos después de +593" autoComplete="tel-national" placeholder="Ej. 991234567" value={phone} onChange={e => setPhone(e.target.value.replace(/[^0-9]/g, "").slice(0, 9))} />
+        <EcuadorPhone value={phone} onChange={setPhone} />
         {!profile.data?.contact?.address_parts && profile.data?.contact?.address && <p>Dirección anterior: {profile.data.contact.address}</p>}
         <div className="form-grid">
           {[
