@@ -1,6 +1,16 @@
 """Contratos de entrada. La API valida aunque el formulario también lo haga."""
+import re
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+def normalize_phone(value: str) -> str:
+    compact = re.sub(r'[ ().-]', '', value)
+    if not value:
+        return ''
+    if not re.fullmatch(r'(?:\+[1-9][0-9]{6,14}|[0-9]{7,15})', compact):
+        raise ValueError('Introduce un teléfono de 7 a 15 dígitos. Puedes incluir un prefijo internacional con +.')
+    return compact
 
 
 class Input(BaseModel):
@@ -12,6 +22,8 @@ class ClientInput(Input):
     document: str = Field(min_length=3, max_length=30)
     phone: str = Field(default='', max_length=25)
     address: str = Field(default='', max_length=200)
+
+    _normalize_phone = field_validator('phone')(normalize_phone)
 
 
 class DeviceInput(Input):

@@ -58,6 +58,19 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(final['status'], 'CERRADO')
             self.assertTrue(all(c['closed_at'] for c in final['components']))
             self.assertEqual(final['events'][-1]['action'], 'Cierre')
+            self.assertEqual(final['receipt']['channel'], 'DIRECTA')
+            self.assertEqual(final['evaluation']['technician_id'], final['receipt']['received_by'])
+            self.assertEqual(
+                [(row['old_status'], row['new_status']) for row in final['state_history']],
+                [(None, 'RECEPCIONADO'), ('RECEPCIONADO', 'EN_EVALUACION'),
+                 ('EN_EVALUACION', 'CLASIFICADO'), ('CLASIFICADO', 'EN_TRATAMIENTO'),
+                 ('EN_TRATAMIENTO', 'CERRADO')],
+            )
+            self.assertTrue(all(row['responsible_id'] for row in final['state_history']))
+            with connection() as db:
+                treatments = db.execute('SELECT count(*) FROM vw_component_treatments WHERE device_id=?', (device_id,)).fetchone()[0]
+                self.assertEqual(treatments, 2)
+
             self.assertEqual(client.post(f"/api/components/{components[0]['id']}/close", json=closing).status_code, 409)
             self.assertEqual(client.get('/api/devices/999999').status_code, 404)
             # Datos persistidos consultados desde una conexión nueva.

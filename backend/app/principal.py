@@ -16,7 +16,11 @@ from .migraciones import (
     migrate_demo_brand, migrate_example_names, migrate_example_role_labels,
     migrate_example_diagnosis_spelling,
 )
-from .logistica import router as logistics_router
+from .logistica import initialize_collection_requests, router as logistics_router
+from .planeacion import initialize_routing
+from .fase4 import initialize_phase4
+from .fase4_flujo import migrate_phase4_workflow
+from .rutas_planeacion import router as routing_router
 
 
 def initialize_demo_data():
@@ -33,9 +37,13 @@ def initialize_demo_data():
 async def lifespan(app):
     if not os.getenv('ECORAEE_POSTGRES_DSN'):
         initialize_demo_data()
-    else:
-        import psycopg
-        app.add_exception_handler(psycopg.IntegrityError, integrity_error)
+    with connection() as db:
+        initialize_routing(db)
+        initialize_collection_requests(db)
+    with connection() as db:
+        initialize_phase4(db, postgres=bool(os.getenv('ECORAEE_POSTGRES_DSN')))
+    with connection() as db:
+        migrate_phase4_workflow(db)
     yield
 
 
@@ -44,6 +52,7 @@ app.include_router(auth_router)
 app.include_router(business_router)
 app.include_router(photo_router)
 app.include_router(logistics_router)
+app.include_router(routing_router)
 app.include_router(router, dependencies=[Depends(authorize_raee)])
 
 
@@ -83,11 +92,17 @@ def evidence_file(filename: str, user=Depends(require_roles('sales', 'technician
 
 @app.exception_handler(sqlite3.IntegrityError)
 async def integrity_error(request: Request, exc):
-    if 'UNIQUE' in str(exc):
+    if getattr(exc, 'sqlstate', None) == '23505' or 'UNIQUE' in str(exc):
         message = 'Ya existe un registro con ese identificador.'
     else:
         message = 'La operación afecta registros relacionados o datos no válidos. Revisa las relaciones antes de continuar.'
     return JSONResponse(status_code=409, content={'detail': message})
+
+
+if os.getenv('ECORAEE_POSTGRES_DSN'):
+    import psycopg
+
+    app.add_exception_handler(psycopg.IntegrityError, integrity_error)
 
 
 @app.exception_handler(Exception)

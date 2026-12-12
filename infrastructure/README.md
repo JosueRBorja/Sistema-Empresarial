@@ -1,5 +1,7 @@
 # Despliegue de EcoRAEE en AWS
 
+Para el entorno de defensa con ALB, Auto Scaling, CloudWatch y CloudTrail, sigue la [guía de despliegue de AWStore](despliegue-defensa.md). La documentación de abajo describe la plantilla histórica de una instancia.
+
 El alcance académico usa solamente datos de demostración. La plantilla `storage.aws.json` define dos buckets privados y un perfil de instancia EC2 con acceso limitado al prefijo `evidence/`. El backend selecciona S3 para evidencias cuando se configura `ECORAEE_EVIDENCE_BUCKET` y usa las credenciales temporales del rol de EC2. Las instalaciones locales conservan su directorio de evidencias.
 
 ## Arquitectura de la demostración

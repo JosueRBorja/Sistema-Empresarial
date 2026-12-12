@@ -1,0 +1,23 @@
+﻿Estimate summary
+Upfront cost,Monthly cost,Total 12 months cost,Currency
+0,168.43000000000004,2021.16,USD
+,,* Includes upfront cost
+
+
+Detailed Estimate
+Group hierarchy,Region,Description,Service,Upfront,Monthly,First 12 months total,Currency,Status,Configuration summary
+My Estimate,US East (N. Virginia),AWStore FastAPI - 2 EC2 + cargo manual 2 NAT zonales,Amazon EC2 ,0,93.728,1124.74,USD,,"Tenancy (Shared Instances), Operating system (Linux), Workload (Consistent, Number of instances: 2), Advance EC2 instance (t4g.small), Pricing strategy (On-Demand Utilization: 100 %Utilized/Month), Enable monitoring (disabled), EBS Storage amount (20 GB), DT Inbound: Not selected (0 TB per month), DT Outbound: Not selected (0 TB per month), DT Intra-Region: (0 TB per month)"
+My Estimate,US East (N. Virginia),AWStore PostgreSQL 16 - Multi-AZ,Amazon RDS for PostgreSQL,0,27.96,335.52,USD,,"Storage amount (20 GB), Storage volume (General Purpose SSD (gp3)), Nodes (1), Instance Type (db.t4g.micro), Utilization (On-Demand only) (100 %Utilized/Month), Deployment Option (Multi-AZ), Pricing Model (OnDemand)"
+My Estimate,US East (N. Virginia),AWStore ALB interno - dos AZ,Application Load Balancer,0,17.009999999999998,204.12,USD,,Number of Application Load Balancers (1)
+My Estimate,US East (N. Virginia),AWStore - 2 IPv4 fijas de salida,Public IPv4 Address,0,7.3,87.60,USD,,Number of In-use public IPv4 addresses (2)
+My Estimate,US East (N. Virginia),"AWStore frontend, artefactos, evidencias y auditoria",S3 Standard,0,0.67,8.04,USD,,"S3 Standard storage (25 GB per month), PUT, COPY, POST, LIST requests to S3 Standard (10000), GET, SELECT, and all other requests from S3 Standard (100000)"
+My Estimate,US East (N. Virginia),"AWStore - logs, metricas, alarmas y tablero",Amazon CloudWatch,0,5.722499999999999,68.67,USD,,"Number of mobile OTEL events and spans or spans per visit (70), Mobile sampling rate (1), Number of Metrics (includes detailed and custom metrics) (8), Standard Logs: Data Ingested (5 GB), Number of Dashboards (1), Number of Standard Resolution Alarm Metrics (8)"
+My Estimate,US East (N. Virginia),AWStore CloudFront - entrega en Sudamerica,Amazon CloudFront,0,6.16,73.92,USD,,"Data transfer out to internet (50 GB per month), Number of requests (HTTPS) (300000 per month)"
+My Estimate,US East (N. Virginia),"AWStore WAF - rate limit, reglas y acceso interno",AWS Web Application Firewall (WAF),0,8.18,98.16,USD,,"Number of Web Access Control Lists (Web ACLs) utilized (1 per month), Number of Rules added per Web ACL (3 per month)"
+My Estimate,US East (N. Virginia),AWStore DNS - zona publica y alias,Amazon Route 53,0,0.5,6.00,USD,,Hosted Zones (1)
+My Estimate,US East (N. Virginia),"AWStore secretos de base, app y Google Routes",AWS Secrets Manager,0,1.2,14.40,USD,,"Number of secrets (3), Average duration of each secret (30 days), Number of API calls (1 per month)"
+
+
+
+Acknowledgement
+"* AWS Pricing Calculator provides only an estimate of your AWS fees and doesn't include any taxes that might apply. Your actual fees depend on a variety of factors, including your actual usage of AWS services."

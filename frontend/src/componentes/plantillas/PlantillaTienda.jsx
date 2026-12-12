@@ -1,5 +1,8 @@
-import { useState } from "react";
-import { Recycle, LogOut, X, CheckCircle2, ArrowRight, ShoppingBag } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Recycle, LogOut, X, CheckCircle2, ArrowRight, ShoppingBag, Package, UserRound, Moon, Sun, House, LayoutGrid, ArrowLeftRight } from "lucide-react";
+import MagnifyingDock from "../atomos/MagnifyingDock";
+import RollingCounter from "../atomos/RollingCounter";
+import { readPreference, writePreference } from "../../utilidades/preferenciasTienda";
 import Catalog from "../../paginas/Tienda";
 import Button from "../atomos/Boton";
 import Modal from "../organismos/Modal";
@@ -9,22 +12,53 @@ import { ResourcePhoto } from "../moleculas/IlustracionProducto";
 import Collections from "../organismos/Recolecciones";
 
 // La tienda tiene su propia composición. El menú de departamentos queda para el personal.
-export default function CustomerStorefront({ user, onAccess, onLogout, onUserUpdated }) {
+export default function CustomerStorefront({ user, onAccess, onLogout, onUserUpdated, showTradeinGuide }) {
   const [profile, setProfile] = useState(false);
   const [collection, setCollection] = useState(false);
   const [history, setHistory] = useState(false);
   const [message, setMessage] = useState("");
   const [carritoAbierto, abrirCarrito] = useState(false);
   const [cantidadCarrito, actualizarCantidad] = useState(0);
+  const [carritoFlotante, setCarritoFlotante] = useState(false);
+
+  useEffect(() => {
+    const update = () => setCarritoFlotante(window.scrollY > 180);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  const themeKey = user && `awstore:theme:${user.id}`;
+  const [appearance, setAppearance] = useState(null);
+  const theme = themeKey ? (appearance?.key === themeKey ? appearance.value : readPreference(themeKey, "light")) : "light";
+  function navigateTo(id) {
+    const section = document.getElementById(id);
+    if (!section) return;
+    if (window.location.hash !== "#" + id) window.history.pushState(null, "", "#" + id);
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ block: "start" });
+  }
+
+  const alignCircularSection = useCallback(() => {
+    // El catálogo está antes del programa circular y cambia su posición al cargar.
+    if (window.location.hash === "#programa-circular") {
+      document.getElementById("programa-circular")?.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }, []);
+
+  function changeTheme(value) {
+    setAppearance({ key: themeKey, value });
+    writePreference(themeKey, value);
+  }
+
   return (
-    <div className="storefront">
+    <div className="storefront storefront-renewed" data-store-theme={theme} data-floating-cart={carritoFlotante}>
       <a className="store-skip" href="#productos">Ir a los productos</a>
       <header className="store-header">
         <nav className="store-nav-left" aria-label="Información de tienda">
-          <a href="#tienda">Tienda</a>
+          <a href={user ? "#tienda" : "#inicio"}>{user ? "Tienda" : "Inicio"}</a>
           <a href="#programa-circular">Programa circular</a>
         </nav>
-        <a className="store-brand" href="#tienda">
+        <a className="store-brand" href={user ? "#tienda" : "#inicio"}>
           <span>
             <Recycle size={25} />
           </span>
@@ -36,8 +70,8 @@ export default function CustomerStorefront({ user, onAccess, onLogout, onUserUpd
         <nav className="store-nav-right" aria-label="Navegación de tienda">
           {user ? (
             <>
-              <button onClick={() => setHistory(true)}>Mis compras</button>
-              <button onClick={() => setCollection(true)}>Reciclar equipo</button>
+              <button className="store-header-desktop" onClick={() => setHistory(true)}>Mis compras</button>
+              <button className="store-header-desktop" onClick={() => setCollection(true)}>Entregar equipo</button>
               <button className="profile-trigger" aria-label="Abrir mi perfil" onClick={() => setProfile(true)}><ResourcePhoto record={user} kind="users" className="avatar" /></button>
               <Button
                 variant="ghost"
@@ -55,7 +89,7 @@ export default function CustomerStorefront({ user, onAccess, onLogout, onUserUpd
             </>
           ) : (
             <>
-              <button onClick={() => onAccess("login")}>Iniciar sesión</button>
+              <button className="store-header-desktop" onClick={() => onAccess("login")}>Iniciar sesión</button>
               <button onClick={() => onAccess("register")}>Regístrate</button>
             </>
           )}
@@ -64,19 +98,31 @@ export default function CustomerStorefront({ user, onAccess, onLogout, onUserUpd
             onClick={() => abrirCarrito(true)}
             aria-label={`Abrir carrito con ${cantidadCarrito} productos`}
           >
-            <ShoppingBag size={17} aria-hidden="true" /> Carrito <span className="store-cart-count">{cantidadCarrito}</span>
+            <ShoppingBag size={17} aria-hidden="true" /> Carrito <span className="store-cart-count"><RollingCounter value={cantidadCarrito} /></span>
           </button>
         </nav>
       </header>
-      <main className="store-main" id="tienda">
+      <main className="store-main" id="tienda" tabIndex={-1}>
         {user && <nav className="customer-shortcuts" aria-label="Acciones de mi cuenta">
           <strong>Mi cuenta</strong>
-          <Button type="button" variant="secondary" onClick={() => setHistory(true)}>Mis compras</Button>
-          <Button type="button" variant="secondary" onClick={() => setCollection(true)}>Solicitar entrega en tienda</Button>
-          <Button type="button" variant="ghost" onClick={() => setProfile(true)}>Editar perfil</Button>
+          <Button type="button" variant="secondary" onClick={() => setHistory(true)}><Package size={17} aria-hidden="true" /> Mis compras</Button>
+          <a className="button button--secondary" href="#programa-circular"><Recycle size={17} aria-hidden="true" /> Programa circular</a>
+          <Button type="button" variant="ghost" onClick={() => setProfile(true)}><UserRound size={17} aria-hidden="true" /> Editar perfil</Button>
         </nav>}
+        {showTradeinGuide && <section className="tradein-entry" id="plan-canje" tabIndex={-1} aria-labelledby="tradein-entry-title">
+          <ArrowLeftRight size={26} aria-hidden="true" />
+          <div>
+            <h1 id="tradein-entry-title">Plan canje</h1>
+            <p>Elige un producto y añádelo al carrito. Al continuar con tu compra, abre <strong>Plan canje de este pedido</strong> para registrar el equipo usado.</p>
+            <a href="#productos" className="button button--primary">Elegir un producto <ArrowRight size={16} aria-hidden="true" /></a>
+          </div>
+        </section>}
         <Catalog
+          onCatalogReady={alignCircularSection}
+          hideHero={showTradeinGuide}
+          key={user?.id ?? "visitor"}
           user={user}
+          onRegister={() => onAccess("register")}
           clients={[]}
           notify={setMessage}
           onOrders={() => setHistory(true)}
@@ -86,7 +132,7 @@ export default function CustomerStorefront({ user, onAccess, onLogout, onUserUpd
           onCartCount={actualizarCantidad}
         />
       </main>
-      <section className="circular-story" id="programa-circular" aria-labelledby="circular-title">
+      <section className="circular-story" id="programa-circular" tabIndex={-1} aria-labelledby="circular-title">
         <div className="circular-intro">
           <span className="eyebrow">PROGRAMA CIRCULAR</span>
           <h2 id="circular-title">Dale una segunda vida a tu equipo</h2>
@@ -111,12 +157,35 @@ export default function CustomerStorefront({ user, onAccess, onLogout, onUserUpd
           <a href="#programa-circular">Reciclar un equipo</a>
         </nav>
       </footer>
-      {profile && user && <Modal title="Mi perfil" onClose={() => setProfile(false)}><Profile user={user} onUpdated={onUserUpdated} /></Modal>}
-      {collection && user && <Modal title="Reciclar mi equipo" onClose={() => setCollection(false)}><Collections user={user} /></Modal>}
+      <MagnifyingDock items={[
+        { id: "home", label: "Inicio", Icon: House, action: () => { if (user) navigateTo("tienda"); else window.location.hash = "inicio"; } },
+        { id: "catalog", label: "Catálogo", Icon: LayoutGrid, action: () => navigateTo("productos") },
+        { id: "circular", label: "Reciclar", Icon: Recycle, action: () => navigateTo("programa-circular") },
+        { id: "cart", label: "Carrito", Icon: ShoppingBag, badge: cantidadCarrito, action: () => abrirCarrito(true) },
+        { id: "account", label: user ? "Perfil" : "Acceder", Icon: UserRound, action: () => user ? setProfile(true) : onAccess("login") },
+      ]} />
+      {profile && user && <Modal title="Mi perfil" onClose={() => setProfile(false)}>
+        <Profile user={user} onUpdated={onUserUpdated} />
+        <fieldset className="store-appearance">
+          <legend>Apariencia</legend>
+          <Button type="button" variant="secondary" aria-pressed={theme === "light"} onClick={() => changeTheme("light")}><Sun size={17} aria-hidden="true" /> Claro</Button>
+          <Button type="button" variant="secondary" aria-pressed={theme === "dark"} onClick={() => changeTheme("dark")}><Moon size={17} aria-hidden="true" /> Oscuro</Button>
+          <small>Preferencia guardada para tu cuenta en este navegador.</small>
+        </fieldset>
+      </Modal>}
+      {collection && user && <Modal title="Entrega de equipos en tienda" onClose={() => setCollection(false)}><Collections user={user} /></Modal>}
       {history && user && (
         <Modal title="Mis compras y cuotas" onClose={() => setHistory(false)}>
           <PurchaseHistory user={user} notify={setMessage} />
         </Modal>
+      )}
+      {carritoFlotante && (
+        <button className="button button--primary floating-cart" type="button"
+          aria-label={`Abrir carrito flotante con ${cantidadCarrito} productos`}
+          onClick={() => abrirCarrito(true)}>
+          <ShoppingBag size={19} aria-hidden="true" />
+          Carrito <span className="floating-cart-count"><RollingCounter value={cantidadCarrito} /></span>
+        </button>
       )}
       {message && (
         <div className="toast" role="status">

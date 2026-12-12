@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BadgeCheck, CircleDollarSign, XCircle } from "lucide-react";
 import Button from "../atomos/Boton";
 import Badge from "../atomos/EtiquetaEstado";
 import Skeleton from "../atomos/EsqueletoCarga";
@@ -54,7 +55,7 @@ function PaymentForm({ installment, onSaved }) {
         />
       </div>
       <Button variant="secondary" disabled={busy}>
-        {busy ? "Registrando…" : "Registrar pago local"}
+        <CircleDollarSign size={17} aria-hidden="true" /> {busy ? "Registrando…" : "Registrar pago local"}
       </Button>
       {error && (
         <p className="error" role="alert">
@@ -217,12 +218,13 @@ export default function OrderDetail({
               </p>
               <div className="heading-actions">
                 <Button onClick={() => setAction("approve")}>
+                  <BadgeCheck size={17} aria-hidden="true" />
                   {order.payment_type === "CREDITO"
                     ? "Aprobar crédito"
                     : "Confirmar venta de contado"}
                 </Button>
                 <Button variant="secondary" onClick={() => setAction("reject")}>
-                  Rechazar solicitud
+                  <XCircle size={17} aria-hidden="true" /> Rechazar solicitud
                 </Button>
               </div>
             </>

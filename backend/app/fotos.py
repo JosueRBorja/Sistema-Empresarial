@@ -6,9 +6,10 @@ import warnings
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from .almacen_evidencias import s3_client
 from .base_datos import BASE, connection
 from .seguridad import current_user, require_roles
 from .servicios_negocio import audit
@@ -62,27 +63,43 @@ async def normalized_image(request):
         raise HTTPException(422, 'La fotografía está dañada, tiene un formato inválido o supera 16 megapíxeles.')
 
 
+def save_photo(filename, content):
+    bucket = os.getenv('ECORAEE_MEDIA_BUCKET')
+    if bucket:
+        s3_client().put_object(Bucket=bucket, Key=f'photos/{filename}',
+                               Body=content, ContentType='image/jpeg')
+    else:
+        MEDIA.mkdir(parents=True, exist_ok=True)
+        (MEDIA / filename).write_bytes(content)
+
+
+def delete_photo(filename):
+    bucket = os.getenv('ECORAEE_MEDIA_BUCKET')
+    if bucket:
+        s3_client().delete_object(Bucket=bucket, Key=f'photos/{filename}')
+    else:
+        (MEDIA / filename).unlink(missing_ok=True)
+
+
 @router.post('/photos/{kind}/{resource_id}')
 async def upload_photo(kind: str, resource_id: int, request: Request, user=Depends(current_user)):
     with connection() as db:
         resource(db, kind, resource_id)
         authorize(kind, resource_id, user)
     content = await normalized_image(request)
-    MEDIA.mkdir(parents=True, exist_ok=True)
     filename = uuid.uuid4().hex + '.jpg'
-    path = MEDIA / filename
+    save_photo(filename, content)
     try:
-        path.write_bytes(content)
         with connection() as db:
             db.execute('BEGIN IMMEDIATE')
             old = resource(db, kind, resource_id)['photo_filename']
             db.execute(f'UPDATE {TABLES[kind]} SET photo_filename=? WHERE id=?', (filename, resource_id))
             audit(db, user, 'Fotografía actualizada', f'{kind} #{resource_id}')
     except Exception:
-        path.unlink(missing_ok=True)
+        delete_photo(filename)
         raise
     if old:
-        (MEDIA / old).unlink(missing_ok=True)
+        delete_photo(old)
     return {'photo_filename': filename}
 
 
@@ -96,15 +113,29 @@ def remove_photo(kind: str, resource_id: int, user=Depends(current_user)):
         db.execute(f'UPDATE {TABLES[kind]} SET photo_filename=NULL WHERE id=?', (resource_id,))
         audit(db, user, 'Fotografía retirada', f'{kind} #{resource_id}')
     if filename:
-        (MEDIA / filename).unlink(missing_ok=True)
+        delete_photo(filename)
     return {'photo_filename': None}
 
 
 def photo_response(row):
     filename = row['photo_filename']
-    if not filename or Path(filename).name != filename or not (MEDIA / filename).is_file():
-        raise HTTPException(404, 'Sin fotografía. Se utiliza la ilustración predeterminada.')
-    return FileResponse(MEDIA / filename, media_type='image/jpeg', headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
+    missing = 'Sin fotografía. Se utiliza la ilustración predeterminada.'
+    if not filename or Path(filename).name != filename or filename in ('.', '..'):
+        raise HTTPException(404, missing)
+    headers = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
+    bucket = os.getenv('ECORAEE_MEDIA_BUCKET')
+    if bucket:
+        client = s3_client()
+        try:
+            item = client.get_object(Bucket=bucket, Key=f'photos/{filename}')
+        except client.exceptions.NoSuchKey as exc:
+            raise HTTPException(404, missing) from exc
+        with item['Body'] as body:
+            return Response(body.read(), media_type='image/jpeg', headers=headers)
+    path = MEDIA / filename
+    if not path.is_file():
+        raise HTTPException(404, missing)
+    return FileResponse(path, media_type='image/jpeg', headers=headers)
 
 
 @router.get('/photos/products/{resource_id}')

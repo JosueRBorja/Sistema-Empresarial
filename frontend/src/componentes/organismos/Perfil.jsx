@@ -6,16 +6,13 @@ import { ResourcePhoto } from "../moleculas/IlustracionProducto";
 import Button from "../atomos/Boton";
 import { api } from "../../servicios/api";
 import useResource from "../../hooks/usarRecurso";
+import { normalizePhone } from "../../utilidades/telefono";
 import { roleLabels } from "../../utilidades/permisos";
 
 const emptyAddress = { city: "", street: "", street_number: "", reference: "" };
 const namePattern = String.raw`\p{L}[\p{L}\p{M} '’\-]*`;
 
-function localPhone(value = "") {
-  const compact = value.replace(/[ ().-]/g, "");
-  if (compact.startsWith("+593")) return compact.slice(4);
-  return compact.replace(/^0(?=[0-9]{8,9}$)/, "");
-}
+
 
 export default function Profile({ user, onUpdated }) {
   const profile = useResource("/auth/profile");
@@ -47,7 +44,7 @@ export default function Profile({ user, onUpdated }) {
     setMessage("");
     setNames(profile.data?.identity?.given_names || "");
     setSurnames(profile.data?.identity?.surnames || "");
-    setPhone(localPhone(profile.data?.contact?.phone || ""));
+    setPhone(profile.data?.contact?.phone || "");
     setAddress(profile.data?.contact?.address_parts || emptyAddress);
     setFile(null);
     setRemove(false);
@@ -74,8 +71,12 @@ export default function Profile({ user, onUpdated }) {
           onUpdated(await api("/auth/me"));
         } else {
           const hasAddress = Object.values(address).some(value => value.trim());
+          const contactPhone = normalizePhone(phone);
+          if (section === "contact" && contactPhone === null) {
+            throw new Error("Introduce un teléfono de 7 a 15 dígitos. Puedes incluir un prefijo internacional.");
+          }
           const body = section === "contact"
-            ? { contact: { phone: phone ? `+593${phone}` : "", address: hasAddress ? address : null } }
+            ? { contact: { phone: contactPhone, address: hasAddress ? address : null } }
             : { identity: { given_names: names, surnames } };
           onUpdated(await api("/auth/profile", { method: "PUT", body }));
           await profile.reload();
@@ -112,7 +113,7 @@ export default function Profile({ user, onUpdated }) {
         <Field label="Correo de acceso" type="email" readOnly value={user.email} />
       </>}
       {section === "contact" && <>
-        <Field label="Teléfono (+593)" type="tel" inputMode="numeric" maxLength={9} pattern="[0-9]{9}" title="Escribe exactamente 9 dígitos después de +593" autoComplete="tel-national" placeholder="Ej. 991234567" value={phone} onChange={e => setPhone(e.target.value.replace(/[^0-9]/g, "").slice(0, 9))} />
+        <Field label="Teléfono de contacto" type="tel" maxLength={25} autoComplete="tel" placeholder="Ej. +593 991234567" value={phone} onChange={e => setPhone(e.target.value)} showExceptionHint={false} />
         {!profile.data?.contact?.address_parts && profile.data?.contact?.address && <p>Dirección anterior: {profile.data.contact.address}</p>}
         <div className="form-grid">
           {[

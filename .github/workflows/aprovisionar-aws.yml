@@ -1,0 +1,29 @@
+name: AWStore provision infrastructure
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  provision:
+    runs-on: windows-latest
+    environment: aws-defense
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_INFRASTRUCTURE_ROLE_ARN }}
+          aws-region: us-east-1
+      - shell: pwsh
+        env:
+          OPERATOR_CIDR: ${{ vars.AWS_OPERATOR_IPV4_CIDR }}
+          OPERATIONS_EMAIL: ${{ vars.AWS_OPERATIONS_EMAIL }}
+          ROUTES_SECRET_ARN: ${{ vars.AWS_GOOGLE_ROUTES_SECRET_ARN }}
+        run: |
+          ./infrastructure/desplegar-aws.ps1 -Apply -OperatorIpv4Cidr $env:OPERATOR_CIDR -OperationsEmail $env:OPERATIONS_EMAIL -GoogleRoutesSecretArn $env:ROUTES_SECRET_ARN

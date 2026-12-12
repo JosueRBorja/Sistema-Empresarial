@@ -1,0 +1,26 @@
+name: AWStore publish backend
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: windows-latest
+    environment: aws-defense
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_BACKEND_ROLE_ARN }}
+          aws-region: us-east-1
+      - shell: pwsh
+        env:
+          RELEASE_BUCKET: ${{ vars.AWS_ARTIFACT_BUCKET }}
+          COMPUTE_STACK: ${{ vars.AWS_COMPUTE_STACK }}
+          EXECUTION_ROLE: ${{ vars.AWS_COMPUTE_EXECUTION_ROLE_ARN }}
+        run: |
+          ./infrastructure/publicar-backend.ps1 -ArtifactBucket $env:RELEASE_BUCKET -ComputeStack $env:COMPUTE_STACK -ExecutionRoleArn $env:EXECUTION_ROLE

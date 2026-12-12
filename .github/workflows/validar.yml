@@ -1,0 +1,22 @@
+name: AWStore validation
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - run: pip install -r backend/requirements-lock.txt cfn-lint
+      - run: python -m unittest discover -s backend/tests -q
+      - run: cfn-lint -r us-east-1 -t infrastructure/audit.aws.json infrastructure/compute-ha.aws.json infrastructure/site-ha.aws.json infrastructure/storage.aws.json infrastructure/github-frontend.aws.json infrastructure/identity-center.aws.json

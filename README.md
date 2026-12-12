@@ -1,14 +1,18 @@
 # Sistema Empresarial · EcoRAEE Cloud (AWStore)
 
-Aplicación local con React, FastAPI y SQLite para vender tecnología, gestionar inventario y crédito de demostración y conservar la trazabilidad de equipos recuperados. Marca y catálogo ficticios; no procesa cobros reales. AWS queda pendiente hasta que el propietario solicite el despliegue.
+Aplicación con React y FastAPI para vender tecnología, gestionar inventario y crédito de demostración y conservar la trazabilidad de equipos recuperados. Usa SQLite en la ejecución local habitual y cuenta con soporte PostgreSQL validado en local. AWStore es un proyecto académico con sede de referencia en la UIDE, campus matriz Quito. La marca y el catálogo son ficticios y los pagos son simulados. El despliegue en AWS está preparado en el repositorio y pendiente de ejecución.
 
 ## Vista de la tienda
 
-![Pantalla de inicio de AWStore con los filtros del catálogo](docs/captura-awstore.png)
+El inicio público presenta AWStore y explica cómo comprar tecnología, entregar equipos en desuso o acceder al plan canje. Los visitantes pueden abrir la tienda desde esa página y explorar el catálogo sin cuenta. Al iniciar sesión, los clientes entran directamente a la tienda y el personal accede a su área de trabajo.
+
+El diseño aplica la paleta inspirada en la UIDE, iconos descriptivos y una interfaz adaptable a celular y escritorio. La tienda incorpora filtros, fotos, favoritos, un carrito accesible durante el desplazamiento y un dock de navegación móvil. Los paneles operativos usan tarjetas, estados e iconos acordes a cada función. El modo claro u oscuro se elige desde el perfil y se conserva por cuenta en el mismo navegador.
+
+![Vista de referencia del catálogo de AWStore](docs/captura-awstore.png)
 
 ### Programa circular
 
-El cliente solicita la entrega y lleva el equipo a la tienda tras la aprobación de Ventas. El taller lo evalúa y clasifica sus piezas. El historial conserva el destino registrado.
+La entrega de un equipo en desuso se solicita de forma independiente desde la tienda. Tras la aprobación de Ventas se registra la recepción. El plan canje se tramita desde una compra y conserva el vínculo con el pedido. El personal puede recibir equipos de forma individual o por lote, registrar un diagnóstico técnico y confirmar el destino de cada componente con evidencia.
 
 ![Programa circular de AWStore con los pasos de entrega en tienda, evaluación y trazabilidad](docs/captura-programa-circular.png)
 
@@ -24,18 +28,22 @@ flowchart LR
     API --> Files["Fotos y evidencias en archivos locales"]
 ```
 
-### Demostración en AWS
+### Arquitectura objetivo en AWS
 
 ```mermaid
 flowchart LR
-    Browser["Navegador"] -->|"HTTPS"| CF["CloudFront"]
-    CF -->|"Archivos de React"| Site["S3 privado para la web"]
-    CF -->|"/api/* y /uploads/*"| API["FastAPI en EC2"]
-    API -->|"Conexión privada"| DB[("RDS PostgreSQL")]
-    API -->|"Rol IAM"| Evidence["S3 privado para evidencias"]
+    Browser["Navegador"] -->|"HTTPS"| CF["CloudFront y WAF"]
+    CF -->|"React"| Site["S3 privado para la web"]
+    CF -->|"/api/* y /uploads/*"| ALB["ALB interno"]
+    ALB --> API["FastAPI en EC2 Auto Scaling"]
+    API -->|"TLS"| DB[("RDS PostgreSQL Multi-AZ")]
+    API --> Media["S3 privado para fotos y evidencias"]
+    API -->|"HTTPS por NAT"| Routes["Google Routes"]
+    API --> CW["CloudWatch y SNS"]
+    Trail["CloudTrail"] --> Audit["S3 privado para auditoría"]
 ```
 
-La arquitectura de AWS corresponde al entorno de demostración. Las plantillas y la configuración de PM2 están en la [guía de infraestructura](infrastructure/README.md). Para conocer los flujos y sus componentes, consulta la [documentación de arquitectura](docs/arquitectura.md).
+La infraestructura preparada incluye una VPC de dos zonas, subredes privadas, reglas de red, políticas IAM y flujos manuales de GitHub Actions con OIDC. CloudTrail tiene un bucket de auditoría propio, separado del almacenamiento de la aplicación. Consulta la [guía de despliegue](infrastructure/despliegue-defensa.md), el [diseño y presupuesto](docs/arquitectura-aws-estimacion.md) y la [arquitectura del proyecto](docs/arquitectura.md).
 
 ## Ejecutar en Visual Studio Code (Windows)
 
@@ -77,7 +85,7 @@ npm.cmd run dev
 
 ## Inicio de sesión único
 
-El mismo formulario admite todas las cuentas. Tras verificar correo y contraseña, el servidor obtiene el rol y la interfaz abre su área. No existe «Acceso avanzado», ni se elige el rol al iniciar sesión. El registro público solo crea clientes.
+El mismo formulario admite todas las cuentas. Tras verificar el correo y la contraseña, el servidor obtiene el rol y abre el área correspondiente. El registro público crea cuentas de cliente. Desde **Usuarios y accesos**, el administrador puede gestionar cuentas y asignarlas a una organización. La afiliación a una organización es opcional e independiente de los permisos del rol.
 
 Se conservan los correos demo originales para que el cambio de marca no invalide cuentas ni relaciones. Contraseña local de las siguientes cuentas: `Demo12345!`.
 
@@ -92,13 +100,14 @@ Se conservan los correos demo originales para que el cambio de marca no invalide
 
 ## Qué probar
 
-- Catálogo: computadoras, audio, monitores, periféricos, componentes, accesorios, redes y tablets. Búsqueda, filtros, carrito, pedidos y crédito conservan el flujo comercial.
-- Productos y bodega: crear/editar productos y su foto, entradas/salidas justificadas, ensamble con piezas reutilizables y control de stock.
-- Perfil: abrir el avatar, seleccionar una fotografía o volver a la imagen predeterminada.
-- Recepción RAEE: registrar un equipo con foto opcional, enviarlo a diagnóstico, adjuntar evidencias y confirmar destinos compatibles.
-- Red circular: crear centros y conexiones con administración; recibir lotes con ventas; reservar/confirmar transferencias con inventario. Cada equipo necesita evidencia para confirmar la recepción.
-- Capacidad: seleccionar origen, sumidero y mes, calcular flujo máximo/corte mínimo y comparar escenarios guardados. La simulación no modifica la capacidad operativa.
-- Cliente: solicitar recolección desde «Reciclar equipo» y consultar únicamente sus solicitudes y compras.
+- **Inicio y tienda.** Recorre «Acerca de nosotros» y «Cómo funciona». Abre el catálogo sin iniciar sesión, filtra por categoría y condición, guarda favoritos y comprueba el carrito en celular.
+- **Compra y crédito.** Agrega productos, elige retiro o entrega y revisa el pedido. El checkout valida el teléfono, admite prefijos internacionales y ofrece una confirmación interactiva para las compras de contado de demostración. Finanzas revisa las solicitudes de crédito y registra abonos.
+- **Productos y bodega.** Crea o edita productos, fotos y características. Registra movimientos de stock y ensambles con piezas reutilizables.
+- **Perfil y organizaciones.** Cambia la foto y el tema visual desde el perfil. Como administrador, crea una organización y asígnala a una cuenta desde **Usuarios y accesos**.
+- **Entrega y plan canje.** Registra una solicitud de entrega de un equipo y consulta su estado. Comprueba por separado el canje vinculado a una compra. Los reintentos conservan la misma solicitud procesada.
+- **Trazabilidad de Fase 4.** Recibe un equipo individual o por lote, envíalo a evaluación y adjunta evidencia. En **Centros y traslados**, reserva la transferencia de un equipo clasificado y confirma su recepción en el destino. En **Trazabilidad**, revisa los estados **En traslado** y **En tratamiento**. El expediente se cierra cuando todos los componentes tienen un destino confirmado y existe evidencia.
+- **Capacidad de la red.** Selecciona origen, sumidero y mes. Calcula flujo máximo y corte mínimo, revisa los resultados por arista y compara escenarios guardados.
+- **Planificación de rutas.** Compara trayectos del grafo dirigido por duración. Ejecuta los cuatro escenarios didácticos desde **Centros y traslados → Planificación de rutas**. En **Rutas con tráfico en Quito**, usa la UIDE como origen, elige un punto municipal de reciclaje y añade, si corresponde, la parada del taller en Los Retoños, La Armenia. Los enlaces a Google Maps funcionan sin clave. Para mostrar el tráfico estimado dentro de AWStore, configura `GOOGLE_ROUTES_API_KEY` en el backend. [Guía de rutas](docs/planeacion-rutas.md)
 
 Fotos PNG/JPG/WebP de hasta 5 MB y 16 megapíxeles. El servidor normaliza el contenido a JPEG y elimina metadatos. Sin foto se muestra una ilustración tecnológica o avatar. Las evidencias RAEE se adjuntan por separado; una foto comercial no sustituye la evidencia de cierre.
 
@@ -110,6 +119,8 @@ Fotos PNG/JPG/WebP de hasta 5 MB y 16 megapíxeles. El servidor normaliza el con
 | Crédito y cuotas | [Pantalla de ventas y finanzas](frontend/src/paginas/VentasFinanzas.jsx) y [reglas comerciales](backend/app/servicios_negocio.py) | Finanzas decide la solicitud y el plazo. Al aprobar, la API confirma el pedido y genera las cuotas. Los abonos se registran sobre una cuota. |
 | Canje y trazabilidad | [Rutas comerciales](backend/app/rutas_negocio.py), [rutas RAEE](backend/app/rutas.py) y [reglas de trazabilidad](backend/app/servicios.py) | Ventas recibe el equipo vinculado al pedido. El taller registra el diagnóstico y las piezas, y el expediente conserva el historial y los destinos. |
 | Acceso del personal | [Seguridad](backend/app/seguridad.py) y [esquema comercial](database/negocio.sql) | La API comprueba la sesión y el rol antes de ejecutar las operaciones de cada departamento. |
+| Trazabilidad de Fase 4 | [Migraciones de trazabilidad](backend/app/fase4.py), [organizaciones y estados](backend/app/fase4_flujo.py) y [red circular](backend/app/logistica.py) | La API vincula recepciones y responsables, registra cambios de estado y guarda los resultados de flujo por arista. |
+| Planificación y Google Maps | [Planificador](frontend/src/componentes/organismos/PlanificadorRutas.jsx), [grafo dirigido](backend/app/planeacion.py) y [rutas de Quito](backend/app/google_rutas.py) | Dijkstra calcula la duración mínima con los pesos operativos. Google Routes devuelve tiempos con tráfico para el itinerario de Quito cuando hay una clave configurada. |
 
 Con el backend iniciado, abre [Swagger UI](http://127.0.0.1:8000/docs) para consultar los parámetros y las respuestas de la API. Para revisar cómo se verifican estos recorridos, empieza con [las pruebas de integración](backend/tests).
 
@@ -118,7 +129,9 @@ Con el backend iniciado, abre [Swagger UI](http://127.0.0.1:8000/docs) para cons
 
 La marca comercial no determina los nombres de tablas. Se conservan PK, FK, cuentas, pedidos, stock y precios existentes. La primera migración de una base anterior crea `ecoraee.before-awstore.db` antes de modificar el esquema. Solo las muestras originales reconocibles cambian de nombre/categoría; los nuevos productos demo se agregan una vez. No se borran registros propios.
 
-Persistencia: `backend/data/ecoraee.db`, `backend/uploads` y `backend/media`. No se suben a Git. Deben respaldarse juntos. Consulta `docs/datos-y-seguridad.md` y el script `scripts/respaldo.py`.
+Las migraciones 7 y 8 de Fase 4 incorporan recepciones, historial de estados, organizaciones y resultados por arista. Se comprobó su aplicación en SQLite y PostgreSQL local con datos de prueba. La base conserva los expedientes anteriores y distingue su estado al migrar de las transiciones posteriores. [Integración de Fase 4](docs/integracion-bd-fase4.md)
+
+Persistencia local en `backend/data/ecoraee.db`, `backend/uploads` y `backend/media`. Respalda los tres elementos juntos y mantenlos fuera de Git. En AWS, la configuración preparada usa RDS para los datos y S3 privado para fotos y evidencias. [Datos y seguridad](docs/datos-y-seguridad.md) · [Script de respaldo](scripts/respaldo.py)
 
 ## Validación reproducible
 
@@ -132,15 +145,26 @@ Persistencia: `backend/data/ecoraee.db`, `backend/uploads` y `backend/media`. No
 
 Dentro de `frontend`: `npm.cmd run build`. Los tests y scripts de medición usan almacenamiento sintético independiente. La medición ASGI no equivale a una prueba de red ni de AWS. Los resultados están en `evidence/`.
 
+## Preparar el despliegue en AWS
+
+Desde la raíz, con las dependencias del frontend instaladas:
+
+```powershell
+.\infrastructure\desplegar-aws.ps1 -UseInstalledDependencies
+```
+
+Este comando compila React y empaqueta FastAPI en local. Para aprovisionar el entorno se requiere ejecutar el script con `-Apply`, un perfil AWS autorizado y la IPv4 operativa en formato `/32`. La guía detalla los valores opcionales, los flujos de publicación y cómo comprobar CloudTrail, CloudWatch y la conectividad con RDS después del despliegue. [Guía de despliegue](infrastructure/despliegue-defensa.md)
+
 ## Documentación
 
 - `docs/cumplimiento.md`: estado y evidencia por requisito, con pendientes explícitos.
 - `docs/arquitectura.md` y `docs/proceso.bpmn`: contexto, AS-IS/TO-BE, procesos, brechas y gobierno propuesto.
 - `docs/datos-y-seguridad.md`, `docs/diccionario.md` y `database/relaciones.mmd`: datos, reglas y seguridad.
-- `math/README.md`: formalización, tablas de verdad y validación del algoritmo.
+- [Red de ejemplo](math/manual-network.json) y [resultados de capacidad](evidence/math-scenarios.json): datos sintéticos, flujo máximo y corte mínimo.
 - `innovation/analisis.md` y `innovation/pitch-en.md`: intervención responsable y guion en inglés.
-- `infrastructure/README.md`: ruta de trabajo futura para AWS, sin despliegue ni recursos creados.
+- [Fase 4](docs/integracion-bd-fase4.md) y [rutas de Quito](docs/planeacion-rutas.md): migraciones, trazabilidad, pruebas y demostraciones.
+- [Arquitectura y presupuesto AWS en PDF](docs/AWStore-arquitectura-y-presupuesto-AWS.pdf) y [CSV exportado de AWS Pricing Calculator](docs/estimacion-aws-calculator.csv).
 
 ## Alcance actual
 
-Es una versión local verificada con datos ficticios. No se declara terminada la entrega completa del integrador: faltan la implementación y validación cloud, revisión académica de modelos y pruebas participativas de usabilidad e impacto. No es una certificación de aptitud para producción pública. Las cuentas demo, pagos simulados y SQLite local requieren una transición explícita antes de exponer el sistema a usuarios reales.
+La aplicación está verificada en local con datos ficticios. Las plantillas de despliegue y los flujos de publicación están preparados. Queda por validar en AWS la operación con RDS, la entrega de logs de CloudTrail a S3, la conectividad, las alarmas y el acceso por rol. La entrega académica también mantiene pendientes las pruebas participativas de usabilidad e impacto. Las credenciales de demostración son para uso local.

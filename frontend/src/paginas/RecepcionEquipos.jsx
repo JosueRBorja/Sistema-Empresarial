@@ -67,7 +67,7 @@ export default function Devices({
               onChange={(e) => setStatus(e.target.value)}
             >
               <option value="">Todos los estados</option>
-              {["RECEPCIONADO", "EN_EVALUACION", "CLASIFICADO", "CERRADO"].map(
+              {["RECEPCIONADO", "EN_EVALUACION", "CLASIFICADO", "EN_TRASLADO", "EN_TRATAMIENTO", "CERRADO"].map(
                 (value) => (
                   <option key={value} value={value}>
                     {statusLabels[value]}

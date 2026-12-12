@@ -73,8 +73,8 @@ def create_order(db, data, user):
         VALUES (?,?,?,?,?,?)''', (client_id, user['id'], data.payment_type, data.installments, total, data.tradein_model))
     if discount:
         db.execute('INSERT INTO order_tradein_discounts VALUES (?,?)', (cur.lastrowid, discount))
-    if data.delivery_mode == 'ENTREGA' and (len(data.delivery_address) < 8 or len(data.contact_phone) < 7):
-        raise HTTPException(422, 'Para entrega a domicilio indica una dirección de al menos 8 caracteres y un teléfono de al menos 7.')
+    if data.delivery_mode == 'ENTREGA' and (len(data.delivery_address) < 8 or not data.contact_phone):
+        raise HTTPException(422, 'Para entrega a domicilio indica una dirección de al menos 8 caracteres y un teléfono válido.')
     db.execute('UPDATE orders SET delivery_mode=?,delivery_address=?,contact_phone=? WHERE id=?',
                (data.delivery_mode, data.delivery_address, data.contact_phone, cur.lastrowid))
     for product_id, quantity, price in lines:

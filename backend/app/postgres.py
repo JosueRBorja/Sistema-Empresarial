@@ -30,7 +30,7 @@ class PostgresConnection:
         target = re.match(r'\s*INSERT INTO (\w+)', sql, re.I)
         if target and target[1].lower() in {
             'clients', 'devices', 'products', 'orders', 'users', 'centers', 'network_edges',
-            'flow_runs', 'collections', 'batches', 'transfers', 'assemblies',
+            'flow_runs', 'collections', 'batches', 'transfers', 'assemblies', 'organizations',
         }:
             return InsertResult(self.db.execute(sql.replace('?', '%s') + ' RETURNING id', params))
         return self.db.execute(sql.replace('?', '%s'), params)

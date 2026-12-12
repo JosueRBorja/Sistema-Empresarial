@@ -1,6 +1,8 @@
 """Reglas del negocio. Las escrituras relacionadas se confirman juntas."""
 from fastapi import HTTPException
 
+from .fase4 import attribute_state
+
 
 def get_device(db, device_id):
     row = db.execute('SELECT d.*,v.classification FROM devices d JOIN vw_device_classification v ON v.device_id=d.id WHERE d.id=?', (device_id,)).fetchone()
@@ -13,20 +15,32 @@ def event(db, device_id, action, detail, responsible='Recepción local'):
     db.execute('INSERT INTO events (device_id, action, detail, responsible) VALUES (?, ?, ?, ?)', (device_id, action, detail, responsible))
 
 
-def evaluate(db, device_id, data):
+def evaluate(db, device_id, data, user_id):
     device = get_device(db, device_id)
     if device['status'] != 'EN_EVALUACION':
         raise HTTPException(409, 'Primero debes enviar el equipo al taller. Solo se admite un diagnóstico por equipo.')
-    db.execute('INSERT INTO evaluations (device_id, technician, notes) VALUES (?, ?, ?)', (device_id, data.technician, data.notes))
+    db.execute('INSERT INTO evaluations (device_id, technician, notes, technician_id) VALUES (?, ?, ?, ?)', (device_id, data.technician, data.notes, user_id))
     for component in data.components:
         db.execute('INSERT INTO components (device_id, name, classification, voltage, observations) VALUES (?, ?, ?, ?, ?)', (device_id, component.name, component.classification, component.voltage, component.observations))
     db.execute("UPDATE devices SET status='CLASIFICADO', location='Bodega' WHERE id=?", (device_id,))
+    attribute_state(db, device_id, user_id)
     count = len(data.components)
     label = 'componente clasificado' if count == 1 else 'componentes clasificados'
     event(db, device_id, 'Diagnóstico', f'{count} {label}. {data.notes}', data.technician)
 
 
-def close_component(db, component_id, data):
+def start_treatment(db, device_id, user_id, responsible):
+    device = get_device(db, device_id)
+    if device['status'] == 'EN_TRATAMIENTO' and not device['active_transfer_id']:
+        return
+    if device['status'] != 'CLASIFICADO' or device['active_transfer_id']:
+        raise HTTPException(409, 'El equipo debe estar clasificado y sin traslado pendiente.')
+    db.execute("UPDATE devices SET status='EN_TRATAMIENTO' WHERE id=?", (device_id,))
+    attribute_state(db, device_id, user_id)
+    event(db, device_id, 'Inicio de tratamiento', 'El equipo inició el tratamiento.', responsible)
+
+
+def close_component(db, component_id, data, user_id):
     component = db.execute('SELECT * FROM components WHERE id=?', (component_id,)).fetchone()
     if component is None:
         raise HTTPException(404, 'Componente no encontrado.')
@@ -44,9 +58,11 @@ def close_component(db, component_id, data):
         raise HTTPException(422, 'El tipo de destino no es compatible con la clasificación técnica.')
     if not db.execute('SELECT id FROM evidence WHERE device_id=?', (component['device_id'],)).fetchone():
         raise HTTPException(409, 'Adjunta una fotografía o acta al equipo antes de confirmar el destino.')
+    start_treatment(db, component['device_id'], user_id, data.responsible)
     db.execute("UPDATE components SET destination=?, destination_type=?, closed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?", (data.destination, data.destination_type, component_id))
     event(db, component['device_id'], 'Destino confirmado', f"{component['name']} ({component['classification']}) → {data.destination}", data.responsible)
     pending = db.execute('SELECT count(*) FROM components WHERE device_id=? AND closed_at IS NULL', (component['device_id'],)).fetchone()[0]
     if pending == 0:
         db.execute("UPDATE devices SET status='CERRADO', location='Destinos confirmados' WHERE id=?", (component['device_id'],))
+        attribute_state(db, component['device_id'], user_id)
         event(db, component['device_id'], 'Cierre', 'Todos los componentes tienen un destino confirmado y evidencia.', data.responsible)

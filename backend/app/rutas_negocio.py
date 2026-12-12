@@ -7,8 +7,9 @@ import unicodedata
 from fastapi import APIRouter, Depends, HTTPException
 from .base_datos import connection
 from .seguridad import current_user, require_roles, hash_password
-from .validaciones_negocio import ProductInput, StockInput, OrderInput, DecisionInput, PaymentInput, AssemblyInput, UserInput, CheckoutInput, UserUpdateInput
+from .validaciones_negocio import ProductInput, StockInput, OrderInput, DecisionInput, PaymentInput, AssemblyInput, UserInput, CheckoutInput, UserUpdateInput, OrganizationInput
 from .servicios_negocio import audit, get_order, change_stock, create_order, decide_order, record_payment, confirm_order, tradein_balance, tradein_rewards
+from .fase4 import record_receipt
 from .servicios import close_component, event
 from .validaciones import CloseInput
 
@@ -252,6 +253,7 @@ def receive_tradein(order_id: int, user=Depends(require_roles('sales'))):
         cur = db.execute('INSERT INTO devices (code,model,category,client_id,notes,center_id,location) VALUES (?,?,?,?,?,?,?)',
                          (code, order['tradein_model'], 'Plan canje', order['client_id'], f'Recepción vinculada al pedido #{order_id}', center['id'], center['name']))
         db.execute('INSERT INTO order_tradeins VALUES (?,?)', (order_id, cur.lastrowid))
+        record_receipt(db, cur.lastrowid, user['id'], 'CANJE')
         event(db, cur.lastrowid, 'Recepción por canje', f'Entrega de equipo usado vinculada al pedido #{order_id}.', user['name'])
         return {'id': cur.lastrowid, 'code': code, 'message': 'Canje recibido y expediente RAEE creado.'}
 
@@ -280,7 +282,7 @@ def assembly(data: AssemblyInput, user=Depends(require_roles('inventory'))):
                 raise HTTPException(409, 'Solo se pueden consumir piezas reutilizables sin destino confirmado.')
             if db.execute('SELECT 1 FROM component_consumptions WHERE component_id=?', (component_id,)).fetchone():
                 raise HTTPException(409, 'Una de las piezas ya fue utilizada.')
-            close_component(db, component_id, CloseInput(destination=f'Fabricación: {product["name"]}', responsible=user['name'], destination_type='FABRICACION'))
+            close_component(db, component_id, CloseInput(destination=f'Fabricación: {product["name"]}', responsible=user['name'], destination_type='FABRICACION'), user['id'])
             db.execute('INSERT INTO component_consumptions VALUES (?,?)', (component_id, cur.lastrowid))
             event(db, component['device_id'], 'Uso en fabricación', f'Pieza #{component_id} utilizada en ensamble #{cur.lastrowid}.', user['name'])
         change_stock(db, data.product_id, 1, f'Ensamble #{cur.lastrowid}: {data.notes}', user)
@@ -288,10 +290,37 @@ def assembly(data: AssemblyInput, user=Depends(require_roles('inventory'))):
     return {'id': cur.lastrowid, 'message': 'Una unidad reacondicionada incorporada al inventario.'}
 
 
+@router.get('/organizations')
+def organizations(user=Depends(require_roles())):
+    with connection() as db:
+        return [dict(row) for row in db.execute('SELECT id,name,document FROM organizations ORDER BY name,id')]
+
+
+@router.post('/organizations', status_code=201)
+def create_organization(data: OrganizationInput, user=Depends(require_roles())):
+    with connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        document = data.document.upper()
+        if db.execute('SELECT 1 FROM organizations WHERE document=?', (document,)).fetchone():
+            raise HTTPException(409, 'Ya existe una organización con ese documento.')
+        organization_id = db.execute('INSERT INTO organizations(name,document) VALUES (?,?)',
+                                     (data.name, document)).lastrowid
+        audit(db, user, 'Organización creada', f'Organización #{organization_id}: {data.name}')
+        return {'id': organization_id, 'name': data.name, 'document': document}
+
+
+def validate_user_organization(db, organization_id):
+    if organization_id is not None and not db.execute('SELECT 1 FROM organizations WHERE id=?',
+                                                       (organization_id,)).fetchone():
+        raise HTTPException(422, 'La organización seleccionada no existe.')
+
+
 @router.get('/users')
 def users(user=Depends(require_roles())):
     with connection() as db:
-        return [dict(r) for r in db.execute('SELECT id,name,email,role,client_id,active FROM users ORDER BY id')]
+        return [dict(r) for r in db.execute('''SELECT u.id,u.name,u.email,u.role,u.client_id,u.active,u.organization_id,
+            o.name AS organization_name FROM users u LEFT JOIN organizations o ON o.id=u.organization_id
+            ORDER BY u.id''')]
 
 
 @router.post('/users', status_code=201)
@@ -301,8 +330,9 @@ def create_user(data: UserInput, user=Depends(require_roles())):
     if data.role != 'client' and data.client_id:
         raise HTTPException(422, 'Solo los clientes llevan un generador asociado.')
     with connection() as db:
-        cur = db.execute('INSERT INTO users (name,email,password_hash,role,client_id) VALUES (?,?,?,?,?)',
-                         (data.name, data.email.lower(), hash_password(data.password), data.role, data.client_id))
+        validate_user_organization(db, data.organization_id)
+        cur = db.execute('INSERT INTO users (name,email,password_hash,role,client_id,organization_id) VALUES (?,?,?,?,?,?)',
+                         (data.name, data.email.lower(), hash_password(data.password), data.role, data.client_id, data.organization_id))
         audit(db, user, 'Usuario creado', f'{data.email}: {data.role}')
         return {'id': cur.lastrowid}
 
@@ -326,8 +356,11 @@ def update_user(user_id: int, data: UserUpdateInput, user=Depends(require_roles(
         raise HTTPException(422, 'Solo los clientes deben tener una ficha de cliente asociada.')
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')
-        validate_user_change(db, user_id, user, data.role)
-        db.execute('UPDATE users SET name=?,email=?,role=?,client_id=? WHERE id=?', (data.name, data.email.lower(), data.role, data.client_id, user_id))
+        target = validate_user_change(db, user_id, user, data.role)
+        organization_id = data.organization_id if 'organization_id' in data.model_fields_set else target['organization_id']
+        validate_user_organization(db, organization_id)
+        db.execute('UPDATE users SET name=?,email=?,role=?,client_id=?,organization_id=? WHERE id=?',
+                   (data.name, data.email.lower(), data.role, data.client_id, organization_id, user_id))
         db.execute('DELETE FROM sessions WHERE user_id=?', (user_id,))
         audit(db, user, 'Usuario actualizado', f'Cuenta #{user_id}; perfil {data.role}. Sesiones anteriores invalidadas.')
     return {'message': 'Usuario actualizado. Deberá iniciar sesión de nuevo.'}
