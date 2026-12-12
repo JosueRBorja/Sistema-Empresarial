@@ -1,3 +1,4 @@
+import re
 from typing import Literal
 from pydantic import Field, field_validator
 from .validaciones import Input, normalize_phone
@@ -46,6 +47,14 @@ class OrderInput(Input):
 class CheckoutInput(OrderInput):
     request_key: str = Field(min_length=20, max_length=100)
     demo_payment_confirmed: bool = False
+
+    @field_validator('contact_phone')
+    @classmethod
+    def normalize_checkout_phone(cls, value):
+        if not value:
+            return ''
+        match = re.fullmatch(r'(?:\+593|0)?([0-9]{9})', re.sub(r'[ ().-]', '', value))
+        return '+593' + match[1] if match else value
 
 
 class DecisionInput(Input):

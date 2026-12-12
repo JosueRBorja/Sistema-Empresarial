@@ -59,6 +59,7 @@ class StorefrontTests(unittest.TestCase):
             self.assertEqual(detail['status'], 'CONFIRMADO')
             self.assertEqual(detail['cash_receipt']['amount_cents'], 1001)
             self.assertEqual(detail['delivery_address'], data['delivery_address'])
+            self.assertEqual(detail['contact_phone'], '+593990000000')
             self.assertEqual(client.post(f'/api/orders/{order_id}/deliver').status_code, 403)
             login(client, 'ventas')
             self.assertEqual(client.post(f'/api/orders/{order_id}/deliver').status_code, 200)

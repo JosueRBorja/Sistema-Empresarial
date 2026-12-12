@@ -21,12 +21,22 @@ class CenterInput(Input):
     name: str = Field(min_length=3, max_length=100)
     kind: Literal['RECOLECCION', 'TALLER', 'RECICLAJE', 'DISPOSICION', 'BENEFICIARIO']
     capacity: int = Field(gt=0, le=1000000, strict=True)
+    address: str = Field(default='', max_length=250)
 
 
 class EdgeInput(Input):
     source_id: int = Field(gt=0)
     target_id: int = Field(gt=0)
     capacity: int = Field(gt=0, le=1000000, strict=True)
+    distance_km: float | None = Field(default=None, gt=0, le=100000, allow_inf_nan=False)
+
+
+class CenterAddress(Input):
+    address: str = Field(min_length=5, max_length=250)
+
+
+class EdgeDistance(Input):
+    distance_km: float | None = Field(gt=0, le=100000, allow_inf_nan=False)
 
 
 class FlowInput(Input):
@@ -101,9 +111,23 @@ def circular_metrics(user=Depends(operator)):
 @router.post('/centers', status_code=201)
 def create_center(data: CenterInput, user=Depends(require_roles())):
     with connection() as db:
-        cur = db.execute('INSERT INTO centers(name,kind,capacity) VALUES (?,?,?)', (data.name, data.kind, data.capacity))
+        cur = db.execute('INSERT INTO centers(name,kind,capacity,address) VALUES (?,?,?,?)',
+                         (data.name, data.kind, data.capacity, data.address))
         audit(db, user, 'Centro creado', data.name)
         return {'id': cur.lastrowid}
+
+
+@router.patch('/centers/{center_id}/address', status_code=204)
+def update_center_address(center_id: int, data: CenterAddress, user=Depends(require_roles())):
+    with connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        center = require_row(db, 'centers', center_id)
+        if center['address'] == data.address:
+            return
+        db.execute('UPDATE centers SET address=? WHERE id=?', (data.address, center_id))
+        db.execute('UPDATE network_edges SET distance_km=NULL WHERE source_id=? OR target_id=?',
+                   (center_id, center_id))
+        audit(db, user, 'Dirección de centro actualizada', center['name'])
 
 
 @router.post('/network/edges', status_code=201)
@@ -113,9 +137,18 @@ def create_edge(data: EdgeInput, user=Depends(require_roles())):
         target = require_row(db, 'centers', data.target_id)
         if data.source_id == data.target_id or data.capacity > min(source['capacity'], target['capacity']):
             raise HTTPException(422, 'La conexión necesita centros diferentes y capacidad compatible con ambos.')
-        cur = db.execute('INSERT INTO network_edges(source_id,target_id,capacity) VALUES (?,?,?)', (data.source_id, data.target_id, data.capacity))
+        cur = db.execute('INSERT INTO network_edges(source_id,target_id,capacity,distance_km) VALUES (?,?,?,?)',
+                         (data.source_id, data.target_id, data.capacity, data.distance_km))
         audit(db, user, 'Conexión creada', f'{data.source_id} → {data.target_id}')
         return {'id': cur.lastrowid}
+
+
+@router.patch('/network/edges/{edge_id}/distance', status_code=204)
+def update_edge_distance(edge_id: int, data: EdgeDistance, user=Depends(require_roles())):
+    with connection() as db:
+        require_row(db, 'network_edges', edge_id)
+        db.execute('UPDATE network_edges SET distance_km=? WHERE id=?', (data.distance_km, edge_id))
+        audit(db, user, 'Distancia de conexión actualizada', str(edge_id))
 
 
 @router.post('/network/analyze', status_code=201)

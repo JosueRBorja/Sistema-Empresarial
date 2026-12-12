@@ -6,6 +6,10 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
 DB_PATH = Path(os.environ.get('ECORAEE_DB', str(BASE / 'data' / 'ecoraee.db')))
+NETWORK_COLUMNS = {
+    'centers': ('address', "TEXT NOT NULL DEFAULT ''"),
+    'network_edges': ('distance_km', 'REAL CHECK(distance_km > 0 AND distance_km <= 100000)'),
+}
 
 
 @contextmanager
@@ -61,6 +65,9 @@ def initialize():
                     db.execute(f'ALTER TABLE {table} ADD COLUMN {name} {definition}')
         from .migraciones import migrate
         migrate(db)
+        for table, (column, definition) in NETWORK_COLUMNS.items():
+            if column not in {row['name'] for row in db.execute(f'PRAGMA table_info({table})')}:
+                db.execute(f'ALTER TABLE {table} ADD COLUMN {column} {definition}')
         # Los datos sintéticos se insertan una sola vez, incluso si se vacían tablas.
         if db.execute("SELECT value FROM settings WHERE key='seeded'").fetchone():
             return

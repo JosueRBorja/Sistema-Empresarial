@@ -6,6 +6,7 @@ export default function Field({
   children,
   as: Control = "input",
   options,
+  prefix,
   showExceptionHint = true,
   ...props
 }) {
@@ -23,7 +24,8 @@ export default function Field({
         {label}
         {props.required && <span aria-hidden="true"> *</span>}
       </label>
-      {Control === "input" ? <input id={id} {...(props.type === "email" && !props.readOnly ? {
+      {prefix ? <div className="field-prefixed"><span aria-hidden="true">{prefix}</span><input id={id} {...props} /></div>
+      : Control === "input" ? <input id={id} {...(props.type === "email" && !props.readOnly ? {
         pattern: String.raw`[^\s@]+@[^\s@]+\.[^\s@]+`,
         title: "Ingresa un correo con formato nombre@dominio.com",
       } : {})} {...props} /> : <Control id={id} {...props}>

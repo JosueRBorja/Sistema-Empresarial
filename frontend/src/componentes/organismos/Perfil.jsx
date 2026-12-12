@@ -12,8 +12,6 @@ import { roleLabels } from "../../utilidades/permisos";
 const emptyAddress = { city: "", street: "", street_number: "", reference: "" };
 const namePattern = String.raw`\p{L}[\p{L}\p{M} '’\-]*`;
 
-
-
 export default function Profile({ user, onUpdated }) {
   const profile = useResource("/auth/profile");
   const [section, setSection] = useState(null);

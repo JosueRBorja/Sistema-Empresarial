@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi import Depends
 from .almacen_evidencias import evidence_response
-from .base_datos import initialize, connection
+from .base_datos import initialize, connection, NETWORK_COLUMNS
 from .rutas import router, UPLOADS
 from .seguridad import router as auth_router, seed_business, authorize_raee, require_roles
 from .rutas_negocio import router as business_router
@@ -37,6 +37,11 @@ def initialize_demo_data():
 async def lifespan(app):
     if not os.getenv('ECORAEE_POSTGRES_DSN'):
         initialize_demo_data()
+    else:
+        with connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            for table, (column, definition) in NETWORK_COLUMNS.items():
+                db.execute(f'ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {definition}')
     with connection() as db:
         initialize_routing(db)
         initialize_collection_requests(db)
