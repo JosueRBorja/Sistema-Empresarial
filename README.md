@@ -8,13 +8,19 @@ El inicio público presenta AWStore y explica cómo comprar tecnología, entrega
 
 El diseño aplica la paleta inspirada en la UIDE, iconos descriptivos y una interfaz adaptable a celular y escritorio. La tienda incorpora filtros, fotos, favoritos, un carrito accesible durante el desplazamiento y un dock de navegación móvil. Los paneles operativos usan tarjetas, estados e iconos acordes a cada función. El modo claro u oscuro se elige desde el perfil y se conserva por cuenta en el mismo navegador.
 
-![Vista de referencia del catálogo de AWStore](docs/captura-awstore.png)
+### Página de inicio
+
+![Portada de AWStore con acceso a la tienda y presentación del proyecto](docs/awstore-inicio.jpg)
+
+### Catálogo de productos
+
+![Catálogo de AWStore con categorías, filtros, fotos de productos y carrito](docs/awstore-catalogo.jpg)
 
 ### Programa circular
 
 La entrega de un equipo en desuso se solicita de forma independiente desde la tienda. Tras la aprobación de Ventas se registra la recepción. El plan canje se tramita desde una compra y conserva el vínculo con el pedido. El personal puede recibir equipos de forma individual o por lote, registrar un diagnóstico técnico y confirmar el destino de cada componente con evidencia.
 
-![Programa circular de AWStore con los pasos de entrega en tienda, evaluación y trazabilidad](docs/captura-programa-circular.png)
+![Sección Cómo funciona con la opción Entregar un equipo y los pasos de solicitud, entrega y seguimiento](docs/awstore-entrega-equipos.jpg)
 
 ## Arquitectura
 
