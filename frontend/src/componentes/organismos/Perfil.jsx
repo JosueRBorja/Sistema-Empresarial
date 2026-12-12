@@ -2,11 +2,11 @@ import { useState } from "react";
 import { ArrowLeft, Camera, ChevronRight, LockKeyhole, MapPin, UserRound } from "lucide-react";
 import PhotoField from "../moleculas/FotoCampo";
 import Field from "../moleculas/CampoFormulario";
-import EcuadorPhone, { nationalPhone } from "../moleculas/TelefonoEcuador";
 import { ResourcePhoto } from "../moleculas/IlustracionProducto";
 import Button from "../atomos/Boton";
 import { api } from "../../servicios/api";
 import useResource from "../../hooks/usarRecurso";
+import { normalizePhone } from "../../utilidades/telefono";
 import { roleLabels } from "../../utilidades/permisos";
 
 const emptyAddress = { city: "", street: "", street_number: "", reference: "" };
@@ -42,7 +42,7 @@ export default function Profile({ user, onUpdated }) {
     setMessage("");
     setNames(profile.data?.identity?.given_names || "");
     setSurnames(profile.data?.identity?.surnames || "");
-    setPhone(nationalPhone(profile.data?.contact?.phone || ""));
+    setPhone(profile.data?.contact?.phone || "");
     setAddress(profile.data?.contact?.address_parts || emptyAddress);
     setFile(null);
     setRemove(false);
@@ -69,8 +69,12 @@ export default function Profile({ user, onUpdated }) {
           onUpdated(await api("/auth/me"));
         } else {
           const hasAddress = Object.values(address).some(value => value.trim());
+          const contactPhone = normalizePhone(phone);
+          if (section === "contact" && contactPhone === null) {
+            throw new Error("Introduce un teléfono de 7 a 15 dígitos. Puedes incluir un prefijo internacional.");
+          }
           const body = section === "contact"
-            ? { contact: { phone: phone ? `+593${phone}` : "", address: hasAddress ? address : null } }
+            ? { contact: { phone: contactPhone, address: hasAddress ? address : null } }
             : { identity: { given_names: names, surnames } };
           onUpdated(await api("/auth/profile", { method: "PUT", body }));
           await profile.reload();
@@ -107,7 +111,7 @@ export default function Profile({ user, onUpdated }) {
         <Field label="Correo de acceso" type="email" readOnly value={user.email} />
       </>}
       {section === "contact" && <>
-        <EcuadorPhone value={phone} onChange={setPhone} />
+        <Field label="Teléfono de contacto" type="tel" maxLength={25} autoComplete="tel" placeholder="Ej. +593 991234567" value={phone} onChange={e => setPhone(e.target.value)} showExceptionHint={false} />
         {!profile.data?.contact?.address_parts && profile.data?.contact?.address && <p>Dirección anterior: {profile.data.contact.address}</p>}
         <div className="form-grid">
           {[

@@ -10,6 +10,7 @@ from .validaciones import Input, DeviceInput
 from .servicios import event
 from .servicios_negocio import audit
 from .flujo import maximum_flow
+from .fase4 import attribute_state, record_receipt, save_flow_results
 
 router = APIRouter(prefix='/api', tags=['Red circular'])
 operator = require_roles('inventory', 'sales', 'technician')
@@ -50,6 +51,7 @@ class CollectionInput(Input):
     client_id: int | None = Field(default=None, gt=0)
     description: str = Field(min_length=5, max_length=500)
     pickup_address: str = Field(default='Entrega presencial en AWStore', min_length=5, max_length=250)
+    request_key: str | None = Field(default=None, min_length=20, max_length=100)
 
 
 class BatchInput(Input):
@@ -87,8 +89,8 @@ def center_usage(db, center_id, period):
 def network(user=Depends(operator)):
     with connection() as db:
         return {
-            'nodes': [dict(r) for r in db.execute('SELECT c.*, (SELECT count(*) FROM devices d WHERE d.center_id=c.id) AS inventory FROM centers c ORDER BY c.id')],
-            'edges': [dict(r) for r in db.execute('SELECT e.*,s.name AS source_name,t.name AS target_name FROM network_edges e JOIN centers s ON s.id=e.source_id JOIN centers t ON t.id=e.target_id ORDER BY e.id')],
+            'nodes': [dict(r) for r in db.execute('SELECT c.*, l.location AS map_location, (SELECT count(*) FROM devices d WHERE d.center_id=c.id) AS inventory FROM centers c LEFT JOIN routing_locations l ON l.center_id=c.id ORDER BY c.id')],
+            'edges': [dict(r) for r in db.execute('SELECT e.*,w.minutes,s.name AS source_name,t.name AS target_name FROM network_edges e JOIN centers s ON s.id=e.source_id JOIN centers t ON t.id=e.target_id LEFT JOIN routing_weights w ON w.edge_id=e.id ORDER BY e.id')],
             'runs': [dict(r) for r in db.execute('SELECT id,scenario,period,created_at,result_json FROM flow_runs ORDER BY id DESC LIMIT 20')],
         }
 
@@ -173,6 +175,7 @@ def analyze(data: FlowInput, user=Depends(require_roles('inventory'))):
         result['min_cut_edges'] = [i for i in result['min_cut_edges'] if i > 0]
         snapshot = {'nodes': nodes, 'node_usage': usage, 'edges': edges, **data.model_dump()}
         cur = db.execute('INSERT INTO flow_runs(scenario,source_id,sink_id,period,input_json,result_json,user_id) VALUES (?,?,?,?,?,?,?)', (data.scenario, data.source_id, data.sink_id, data.period, json.dumps(snapshot), json.dumps(result), user['id']))
+        save_flow_results(db, cur.lastrowid, result)
         audit(db, user, 'Análisis de capacidad', f'Escenario #{cur.lastrowid}: flujo máximo {result["max_flow"]}')
         return {'id': cur.lastrowid, **result}
 
@@ -205,14 +208,35 @@ def approve_collection(collection_id: int, user=Depends(require_roles('sales')))
     return {'message': 'Recolección aprobada.'}
 
 
+def initialize_collection_requests(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS collection_requests (
+        client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+        request_key TEXT NOT NULL,
+        collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+        PRIMARY KEY (client_id, request_key)
+    )""")
+
+
 @router.post('/collections', status_code=201)
 def create_collection(data: CollectionInput, user=Depends(require_roles('client', 'sales'))):
     client_id = user['client_id'] if user['role'] == 'client' else data.client_id
     if not client_id:
         raise HTTPException(422, 'Selecciona un remitente.')
     with connection() as db:
-        cur = db.execute('INSERT INTO collections(client_id,description,pickup_address,created_by) VALUES (?,?,?,?)', (client_id, data.description, data.pickup_address, user['id']))
-        return {'id': cur.lastrowid}
+        db.execute('BEGIN IMMEDIATE')
+        if data.request_key:
+            previous = db.execute("""SELECT c.id, c.description, c.pickup_address
+                FROM collection_requests r JOIN collections c ON c.id=r.collection_id
+                WHERE r.client_id=? AND r.request_key=?""", (client_id, data.request_key)).fetchone()
+            if previous:
+                if previous['description'] != data.description or previous['pickup_address'] != data.pickup_address:
+                    raise HTTPException(409, 'La referencia del envío ya está asociada a otra solicitud.')
+                return {'id': previous['id']}
+        collection_id = db.execute('INSERT INTO collections(client_id,description,pickup_address,created_by) VALUES (?,?,?,?)',
+                                   (client_id, data.description, data.pickup_address, user['id'])).lastrowid
+        if data.request_key:
+            db.execute('INSERT INTO collection_requests VALUES (?,?,?)', (client_id, data.request_key, collection_id))
+        return {'id': collection_id}
 
 
 @router.post('/batches', status_code=201)
@@ -240,9 +264,11 @@ def receive_batch(data: BatchInput, user=Depends(require_roles('sales'))):
         for item in data.devices:
             device_id = db.execute('INSERT INTO devices(code,model,category,client_id,notes,center_id,batch_id,location) VALUES (?,?,?,?,?,?,?,?)', ('RAEE-' + uuid.uuid4().hex[:12].upper(), item.model, item.category, data.client_id, item.notes, data.center_id, batch_id, center['name'])).lastrowid
             ids.append(device_id)
+            record_receipt(db, device_id, user['id'], 'RECOLECCION' if data.collection_id else 'LOTE')
             event(db, device_id, 'Recepción por lote', f'{code}; centro {center["name"]}', user['name'])
             if data.send_to_workshop:
                 db.execute("UPDATE devices SET status='EN_EVALUACION' WHERE id=?", (device_id,))
+                attribute_state(db, device_id, user['id'])
                 event(db, device_id, 'Envío a diagnóstico', 'Equipo recibido en taller y pendiente de diagnóstico.', user['name'])
         audit(db, user, 'Lote recibido', f'{code}; {len(ids)} equipos')
         return {'id': batch_id, 'code': code, 'device_ids': ids}
@@ -276,6 +302,8 @@ def create_transfer(data: TransferInput, user=Depends(require_roles('inventory')
             device = require_row(db, 'devices', device_id)
             if device['center_id'] != edge['source_id'] or device['active_transfer_id'] or device['status'] == 'CERRADO':
                 raise HTTPException(409, 'Un equipo no está disponible en el centro de origen.')
+            if target['kind'] in ('RECICLAJE', 'DISPOSICION') and device['status'] not in ('CLASIFICADO', 'EN_TRATAMIENTO'):
+                raise HTTPException(422, 'Evalúa el equipo antes de trasladarlo para tratamiento.')
             if target['kind'] == 'BENEFICIARIO':
                 parts = db.execute('SELECT classification FROM components WHERE device_id=?', (device_id,)).fetchall()
                 if device['status'] != 'CLASIFICADO' or not parts or any(p['classification'] != 'REUTILIZABLE' for p in parts):
@@ -283,7 +311,13 @@ def create_transfer(data: TransferInput, user=Depends(require_roles('inventory')
         transfer_id = db.execute('INSERT INTO transfers(edge_id,period,created_by) VALUES (?,?,?)', (edge['id'], data.period, user['id'])).lastrowid
         for device_id in data.device_ids:
             db.execute('INSERT INTO transfer_items VALUES (?,?)', (transfer_id, device_id))
-            db.execute('UPDATE devices SET active_transfer_id=? WHERE id=?', (transfer_id, device_id))
+            changed = db.execute('''UPDATE devices SET active_transfer_id=?,pre_transfer_status=status,
+                status='EN_TRASLADO' WHERE id=? AND status IN ('CLASIFICADO','EN_TRATAMIENTO')''',
+                (transfer_id, device_id))
+            if changed.rowcount:
+                attribute_state(db, device_id, user['id'])
+            else:
+                db.execute('UPDATE devices SET active_transfer_id=? WHERE id=?', (transfer_id, device_id))
             event(db, device_id, 'Transferencia pendiente', f'#{transfer_id}: {source["name"]} → {target["name"]}', user['name'])
         return {'id': transfer_id}
 
@@ -307,7 +341,14 @@ def confirm_transfer(transfer_id: int, user=Depends(require_roles('inventory')))
                 raise HTTPException(409, 'El origen del equipo ya no coincide con la transferencia.')
             if not db.execute('SELECT 1 FROM evidence WHERE device_id=?', (device_id,)).fetchone():
                 raise HTTPException(409, 'Cada equipo necesita evidencia antes de confirmar el movimiento.')
-            db.execute('UPDATE devices SET center_id=?,location=?,active_transfer_id=NULL WHERE id=?', (target['id'], target['name'], device_id))
+            next_status = device['pre_transfer_status'] if device['status'] == 'EN_TRASLADO' else device['status']
+            if next_status == 'CLASIFICADO' and target['kind'] in ('RECICLAJE', 'DISPOSICION'):
+                next_status = 'EN_TRATAMIENTO'
+            db.execute('''UPDATE devices SET center_id=?,location=?,status=?,
+                active_transfer_id=NULL,pre_transfer_status=NULL WHERE id=?''',
+                (target['id'], target['name'], next_status, device_id))
+            if next_status != device['status']:
+                attribute_state(db, device_id, user['id'])
             event(db, device_id, 'Transferencia confirmada', f'#{transfer_id}; recepción en {target["name"]}', user['name'])
         db.execute("UPDATE transfers SET status='CONFIRMADO',confirmed_by=?,confirmed_at=CURRENT_TIMESTAMP WHERE id=?", (user['id'], transfer_id))
         audit(db, user, 'Transferencia confirmada', f'#{transfer_id}; {len(ids)} equipos')
@@ -323,6 +364,13 @@ def cancel_transfer(transfer_id: int, user=Depends(require_roles('inventory'))):
             raise HTTPException(409, 'Solo puedes cancelar una transferencia pendiente.')
         db.execute("UPDATE transfers SET status='CANCELADO' WHERE id=?", (transfer_id,))
         for row in db.execute('SELECT device_id FROM transfer_items WHERE transfer_id=?', (transfer_id,)).fetchall():
-            db.execute('UPDATE devices SET active_transfer_id=NULL WHERE id=?', (row['device_id'],))
+            changed = db.execute('''UPDATE devices SET status=pre_transfer_status,
+                active_transfer_id=NULL,pre_transfer_status=NULL
+                WHERE id=? AND active_transfer_id=? AND status='EN_TRASLADO' ''', (row['device_id'], transfer_id))
+            if changed.rowcount:
+                attribute_state(db, row['device_id'], user['id'])
+            else:
+                db.execute('UPDATE devices SET active_transfer_id=NULL WHERE id=? AND active_transfer_id=?',
+                           (row['device_id'], transfer_id))
             event(db, row['device_id'], 'Transferencia cancelada', f'#{transfer_id}', user['name'])
         return {'message': 'Transferencia cancelada. Capacidad liberada.'}

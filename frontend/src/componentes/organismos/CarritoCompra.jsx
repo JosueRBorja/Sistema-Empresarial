@@ -8,10 +8,12 @@ import {
   ArrowRight,
   CreditCard,
 } from "lucide-react";
+import RollingCounter from "../atomos/RollingCounter";
+import { SlideToConfirm } from "../moleculas/InteraccionesTienda";
 import Button from "../atomos/Boton";
 import Field from "../moleculas/CampoFormulario";
-import EcuadorPhone from "../moleculas/TelefonoEcuador";
 import EmptyState from "../moleculas/EstadoVacio";
+import { normalizePhone } from "../../utilidades/telefono";
 import { money } from "../../utilidades/dinero";
 
 export default function CartPanel({
@@ -34,7 +36,10 @@ export default function CartPanel({
   const [deliveryMode, setDeliveryMode] = useState("RETIRO");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
-  const [confirmed, setConfirmed] = useState(false);
+  const [dialCode, setDialCode] = useState("");
+  const [confirmedOrder, setConfirmedOrder] = useState(null);
+  const [profileContact, setProfileContact] = useState(null);
+  const [phoneError, setPhoneError] = useState("");
   const [tradeinBalance, setTradeinBalance] = useState(0);
   const [tradeinBalanceError, setTradeinBalanceError] = useState("");
   const [useTradeinBalance, setUseTradeinBalance] = useState(false);
@@ -44,6 +49,31 @@ export default function CartPanel({
   const availableDiscount = customerId ? Math.max(0, Math.min(tradeinBalance, total - installmentCount)) : 0;
   const discount = useTradeinBalance ? availableDiscount : 0;
   const payable = total - discount;
+  const contactPhone = normalizePhone(phone, dialCode);
+  const orderSignature = JSON.stringify([
+    lines.map(product => [product.id, cart[product.id], product.price_cents]),
+    payment, installmentCount, tradein, deliveryMode,
+    deliveryMode === "ENTREGA" ? address.trim() : "", contactPhone, payable,
+  ]);
+  const confirmed = confirmedOrder === orderSignature;
+
+  useEffect(() => {
+    if (!customerId) return;
+    let active = true;
+    api("/auth/profile").then(({ contact }) => {
+      if (active) setProfileContact(contact);
+    }).catch(() => {
+      if (active) setProfileContact(null);
+    });
+    return () => { active = false; };
+  }, [customerId]);
+
+  function useProfileContact() {
+    setDialCode("");
+    setPhone(profileContact.phone || "");
+    setAddress(profileContact.address || "");
+    setPhoneError("");
+  }
 
   useEffect(() => {
     if (!customerId || busy) return;
@@ -62,6 +92,11 @@ export default function CartPanel({
 
   function submit(e) {
     e.preventDefault();
+    if (shopper && (contactPhone === null || (!contactPhone && deliveryMode === "ENTREGA"))) {
+      setPhoneError("Introduce un teléfono válido de 7 a 15 dígitos. Puedes incluir un prefijo internacional.");
+      return;
+    }
+    if (shopper && payment === "CONTADO" && !confirmed) return;
     onCheckout({
       client_id: shopper ? null : Number(clientId),
       payment_type: payment,
@@ -70,7 +105,7 @@ export default function CartPanel({
       tradein_discount_cents: discount,
       delivery_mode: deliveryMode,
       delivery_address: deliveryMode === "ENTREGA" ? address : "",
-      contact_phone: shopper && phone ? `+593${phone}` : "",
+      contact_phone: contactPhone || "",
       demo_payment_confirmed: confirmed,
     });
   }
@@ -79,7 +114,7 @@ export default function CartPanel({
       <h2>
         <ShoppingBag size={21} /> Tu carrito{" "}
         <span className="count-pill">
-          {lines.reduce((sum, p) => sum + cart[p.id], 0)}
+          {shopper ? <RollingCounter value={lines.reduce((sum, p) => sum + cart[p.id], 0)} /> : lines.reduce((sum, p) => sum + cart[p.id], 0)}
         </span>
       </h2>
       <p className="muted">Revisa tus productos antes de continuar.</p>
@@ -105,7 +140,7 @@ export default function CartPanel({
                   >
                     <Minus size={13} />
                   </button>
-                  <span>{cart[p.id]}</span>
+                  <span>{shopper ? <RollingCounter value={cart[p.id]} /> : cart[p.id]}</span>
                   <button
                     disabled={busy || cart[p.id] >= p.stock}
                     aria-label={`Añadir una unidad de ${p.name}`}
@@ -159,6 +194,9 @@ export default function CartPanel({
               {shopper && (
                 <div className="checkout-section">
                   <h3>1. ¿Cómo quieres recibirlo?</h3>
+                  {(profileContact?.phone || (deliveryMode === "ENTREGA" && profileContact?.address)) && (
+                    <Button type="button" variant="secondary" onClick={useProfileContact}>Usar contacto guardado</Button>
+                  )}
                   <Field
                     label="Forma de entrega"
                     as="select"
@@ -180,7 +218,27 @@ export default function CartPanel({
                       onChange={(e) => setAddress(e.target.value)}
                     />
                   )}
-                  <EcuadorPhone label="Teléfono de contacto" required value={phone} onChange={setPhone} />
+                  <div className="store-phone">
+                  <Field label="Prefijo" as="select" autoComplete="tel-country-code" value={dialCode} onChange={e => { setDialCode(e.target.value); setPhoneError(""); }}>
+                    <option value="">Número completo</option>
+                    <option value="+593">Ecuador +593</option>
+                    <option value="+57">Colombia +57</option>
+                    <option value="+51">Perú +51</option>
+                    <option value="+1">EE. UU. / Canadá +1</option>
+                    <option value="+34">España +34</option>
+                  </Field>
+                  <Field
+                    label={dialCode ? "Número sin prefijo" : "Teléfono de contacto"}
+                    showExceptionHint={false}
+                    type="tel"
+                    autoComplete={dialCode ? "tel-national" : "tel"}
+                    required={deliveryMode === "ENTREGA"}
+                    maxLength={25}
+                    value={phone}
+                    onChange={(e) => { setPhone(e.target.value); setPhoneError(""); }}
+                  />
+                  </div>
+                  {phoneError && <p className="error" role="alert">{phoneError}</p>}
                   <p className="section-hint">
                     {deliveryMode === "RETIRO"
                       ? "Te esperamos en AWStore. Ventas confirmará la entrega de tu compra."
@@ -196,7 +254,7 @@ export default function CartPanel({
                   value={payment}
                   onChange={(e) => {
                     setPayment(e.target.value);
-                    setConfirmed(false);
+                    setConfirmedOrder(null);
                   }}
                 >
                   <option value="CONTADO">
@@ -230,30 +288,13 @@ export default function CartPanel({
                       </span>
                     </div>
                   </>
-                ) : (
-                  shopper && (
-                    <label className="checkout-consent">
-                      <input
-                        type="checkbox"
-                        required
-                        checked={confirmed}
-                        onChange={(e) => setConfirmed(e.target.checked)}
-                      />
-                      <span>
-                        Confirmo el pago de demostración.
-                        <small>
-                          No se realizará ningún cobro real ni se solicitan
-                          datos bancarios.
-                        </small>
-                      </span>
-                    </label>
-                  )
-                )}
+                ) : null}
               </div>
               <details className="tradein-details">
-                <summary>¿Tienes un equipo usado para plan canje?</summary>
+                <summary>Plan canje de este pedido (opcional)</summary>
+                <p className="section-hint">Incluye aquí un equipo usado solo si quieres vincularlo a esta compra. Si ya solicitaste su entrega en el Programa circular, no lo vuelvas a registrar.</p>
                 <Field
-                  label="Equipo para canje (opcional)"
+                  label="Marca y modelo del equipo para canje"
                   maxLength={150}
                   placeholder="Ej. Laptop o monitor usado"
                   value={tradein}
@@ -274,12 +315,15 @@ export default function CartPanel({
                 </label>
               )}
               {discount > 0 && <div className="cart-total"><span>Total con descuento</span><strong>{money(payable)}</strong></div>}
+              {shopper && payment === "CONTADO" && (
+                <SlideToConfirm confirmed={confirmed} onConfirm={value => setConfirmedOrder(value ? orderSignature : null)} disabled={busy} />
+              )}
               {error && (
                 <p className="error" role="alert">
                   {error}
                 </p>
               )}
-              <Button disabled={busy}>
+              <Button disabled={busy || (shopper && payment === "CONTADO" && !confirmed)}>
                 {busy
                   ? "Procesando…"
                   : payment === "CREDITO"

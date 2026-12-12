@@ -216,7 +216,7 @@ export default function Orders({
                         aria-label={`Abrir pedido ${o.id}`}
                         onClick={() => setSelected(o.id)}
                       >
-                        <ArrowUpRight size={19} />
+                        <ArrowUpRight size={17} aria-hidden="true" /> {finance ? "Revisar solicitud" : "Ver pedido"}
                       </Button>
                     </td>
                   </tr>

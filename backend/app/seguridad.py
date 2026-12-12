@@ -7,7 +7,7 @@ import unicodedata
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 from .base_datos import connection
-from .validaciones import Input
+from .validaciones import Input, normalize_phone
 from typing import Literal
 import uuid
 import os
@@ -140,7 +140,9 @@ class ProfileAddress(Input):
 
 
 class ProfileContact(Input):
-    phone: str = Field(default='', max_length=13, pattern=r'^(?:\+593[0-9]{9})?$')
+    phone: str = Field(default='', max_length=25)
+
+    _normalize_phone = field_validator('phone')(normalize_phone)
     address: ProfileAddress | None = None
 
 
@@ -227,7 +229,7 @@ def authorize_raee(request: Request, user=Depends(current_user)):
             roles = ('sales', 'finance')
     elif '/evaluation' in path:
         roles = ('technician',)
-    elif '/close' in path:
+    elif '/close' in path or path.endswith('/treatment'):
         roles = ('inventory',)
     elif '/evidence' in path:
         roles = ('sales', 'technician', 'inventory')

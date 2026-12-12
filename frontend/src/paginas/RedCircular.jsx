@@ -1,4 +1,6 @@
+import RoutePlanner from "../componentes/organismos/PlanificadorRutas";
 import { useState } from "react";
+import { Building2, ChartNoAxesColumn, Link2, PackageCheck, Truck } from "lucide-react";
 import useResource from "../hooks/usarRecurso";
 import { api } from "../servicios/api";
 import Button from "../componentes/atomos/Boton";
@@ -57,6 +59,7 @@ export default function Network({ user, devices, clients, onChanged, notify }) {
     {(error || network.error || transfers.error || metrics.error) && <p className="error" role="alert">{error || network.error || transfers.error || metrics.error}</p>}
     {network.loading ? <Skeleton /> : <>
       <div hidden={section !== "routes"}>
+        <RoutePlanner nodes={nodes} edges={edges} editable={can(user)} onSaved={network.reload} />
         <CenterRoutes nodes={nodes} edges={edges} />
         <NetworkDirectory nodes={nodes} edges={edges} labels={centerLabels} editable={can(user)} busy={busy} perform={perform} />
       </div>
@@ -67,7 +70,7 @@ export default function Network({ user, devices, clients, onChanged, notify }) {
           <Field label="Mes del escenario" type="month" required {...field("period")} />
           <Field label="Nombre del escenario" required minLength={3} maxLength={100} {...field("scenario")} />
           <Field label="Escala de capacidad (simulación)" as="select" {...field("capacity_factor")}><option value="1">1× · capacidad disponible actual</option><option value="2">2× · ampliar capacidad</option><option value="3">3× · ampliar capacidad</option></Field>
-          <p className="section-hint">Edmonds-Karp con límites por centro y conexión. La simulación conserva las capacidades operativas.</p><Button disabled={busy}>Calcular flujo y corte mínimo</Button>
+          <p className="section-hint">Edmonds-Karp con límites por centro y conexión. La simulación conserva las capacidades operativas.</p><Button disabled={busy}><ChartNoAxesColumn size={16} aria-hidden="true" /> Calcular flujo y corte mínimo</Button>
         </form>}
       </section>
       </div>
@@ -105,13 +108,13 @@ export default function Network({ user, devices, clients, onChanged, notify }) {
           {nodeSelect("Centro receptor", "center_id")}<Field label="Solicitud aprobada (opcional)" as="select" {...field("collection_id")}><option value="">Sin solicitud previa</option>{collections.data.filter(item => item.status === "SOLICITADA" && item.approved_by_name && item.client_id === Number(values.client_id)).map(item => <option key={item.id} value={item.id}>Solicitud {item.id} · {item.description}</option>)}</Field>
           {user.role === "admin" ? <Field label="Modelos de equipos, uno por línea" as="textarea" required rows={5} {...field("models")} /> : <Field label="Equipos del lote (selección múltiple)" as="select" multiple required size={6} value={values.models ? values.models.split("\n") : []} onChange={event => setValues(v => ({ ...v, models: Array.from(event.target.selectedOptions, option => option.value).join("\n") }))}>{[...new Set(products.data.map(product => product.name)), "Equipo sin modelo identificado"].map(name => <option key={name}>{name}</option>)}</Field>}
           {user.role !== "admin" && <Field label="Unidades de cada modelo seleccionado" as="select" value={unitsPerModel} onChange={event => setUnitsPerModel(event.target.value)}>{Array.from({ length: 100 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}</Field>}
-          <p className="section-hint">Hasta 100 equipos por lote. Cada unidad genera un código RAEE único. Para cantidades distintas por modelo, registra lotes separados.</p><Button disabled={busy}>Recibir lote</Button>
+          <p className="section-hint">Hasta 100 equipos por lote. Cada unidad genera un código RAEE único. Para cantidades distintas por modelo, registra lotes separados.</p><Button disabled={busy}><PackageCheck size={16} aria-hidden="true" /> Recibir lote</Button>
         </form>}
         {can(user, "inventory") && <form className="panel network-card" onSubmit={submit(async () => { await api("/transfers", { method: "POST", body: { edge_id: Number(values.edge_id), period: values.period, device_ids: selected } }); setSelected([]); })}><h2>Transferir equipos</h2>
           <Field label="Conexión" as="select" required value={values.edge_id} onChange={e => { setValues(v => ({ ...v, edge_id: e.target.value })); setSelected([]); }}><option value="">Selecciona una conexión</option>{edges.map(e => <option key={e.id} value={e.id}>{e.source_name} → {e.target_name}</option>)}</Field>
           <Field label="Mes de transferencia" type="month" required {...field("period")} />
           <fieldset className="assembly-options"><legend>Equipos disponibles en origen</legend>{devices.filter(d => d.center_id === chosenEdge?.source_id && !d.active_transfer_id && d.status !== "CERRADO").map(d => <label key={d.id}><input type="checkbox" checked={selected.includes(d.id)} onChange={e => setSelected(e.target.checked ? [...selected, d.id] : selected.filter(id => id !== d.id))} /><span>{d.code} · {d.model}</span></label>)}</fieldset>
-          <Button disabled={busy || !selected.length}>Reservar transferencia</Button>
+          <Button disabled={busy || !selected.length}><Truck size={16} aria-hidden="true" /> Reservar transferencia</Button>
         </form>}
       </section>
       <section className="panel padded business-section"><h2>Transferencias y recepciones</h2><div className="table-scroll"><table><thead><tr><th>N.º</th><th>Trayecto</th><th>Mes</th><th>Equipos</th><th>Estado</th><th>Acción</th></tr></thead><tbody>{transfers.data.map(t => <tr key={t.id}><td>{t.id}</td><td>{t.source_name} → {t.target_name}</td><td>{t.period}</td><td>{t.quantity}</td><td>{t.status}</td><td>{t.status === "PENDIENTE" && can(user, "inventory") && <div className="row-actions"><Button disabled={busy} onClick={() => perform(() => api(`/transfers/${t.id}/confirm`, { method: "POST" }), "Recepción confirmada.")}>Confirmar recepción</Button><Button variant="secondary" disabled={busy} onClick={() => perform(() => api(`/transfers/${t.id}/cancel`, { method: "POST" }), "Transferencia cancelada.")}>Cancelar</Button></div>}</td></tr>)}</tbody></table></div></section>

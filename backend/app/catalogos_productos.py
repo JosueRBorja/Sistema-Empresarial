@@ -1,6 +1,7 @@
 """Catálogos persistentes para categorías y descripciones autorizadas."""
 from fastapi import HTTPException
 import json
+import sqlite3
 from pathlib import Path
 
 SPEC_CONFIG = json.loads((Path(__file__).resolve().parents[2] / 'frontend/src/utilidades/caracteristicasProducto.json').read_text(encoding='utf-8'))
@@ -11,13 +12,28 @@ def product_values(data):
 
 
 def prepare_catalogs(db):
-    if 'specifications' not in {r['name'] for r in db.execute('PRAGMA table_info(products)')}:
-        db.execute("ALTER TABLE products ADD COLUMN specifications TEXT NOT NULL DEFAULT '{}'")
-    if 'description_edit_reason' not in {r['name'] for r in db.execute('PRAGMA table_info(products)')}:
-        db.execute("ALTER TABLE products ADD COLUMN description_edit_reason TEXT NOT NULL DEFAULT ''")
-    db.execute('CREATE TABLE IF NOT EXISTS product_categories (name TEXT PRIMARY KEY COLLATE NOCASE CHECK(length(trim(name)) BETWEEN 3 AND 60))')
-    db.execute('CREATE TABLE IF NOT EXISTS product_descriptions (category TEXT NOT NULL COLLATE NOCASE REFERENCES product_categories(name), description TEXT NOT NULL CHECK(length(trim(description)) BETWEEN 3 AND 600), PRIMARY KEY(category, description))')
-    db.execute('CREATE TABLE IF NOT EXISTS product_models (category TEXT NOT NULL COLLATE NOCASE REFERENCES product_categories(name), name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 3 AND 100), description TEXT NOT NULL, PRIMARY KEY(category,name,description), FOREIGN KEY(category,description) REFERENCES product_descriptions(category,description))')
+    if isinstance(db, sqlite3.Connection):
+        columns = {row['name'] for row in db.execute('PRAGMA table_info(products)')}
+        if 'specifications' not in columns:
+            db.execute("ALTER TABLE products ADD COLUMN specifications TEXT NOT NULL DEFAULT '{}'")
+        if 'description_edit_reason' not in columns:
+            db.execute("ALTER TABLE products ADD COLUMN description_edit_reason TEXT NOT NULL DEFAULT ''")
+        category_type = 'TEXT COLLATE NOCASE'
+    else:
+        db.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS specifications TEXT NOT NULL DEFAULT '{}'")
+        db.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS description_edit_reason TEXT NOT NULL DEFAULT ''")
+        category_type = 'CITEXT'
+    db.execute(f"""CREATE TABLE IF NOT EXISTS product_categories (
+        name {category_type} PRIMARY KEY CHECK(length(trim(name)) BETWEEN 3 AND 60))""")
+    db.execute(f"""CREATE TABLE IF NOT EXISTS product_descriptions (
+        category {category_type} NOT NULL REFERENCES product_categories(name),
+        description TEXT NOT NULL CHECK(length(trim(description)) BETWEEN 3 AND 600),
+        PRIMARY KEY(category, description))""")
+    db.execute(f"""CREATE TABLE IF NOT EXISTS product_models (
+        category {category_type} NOT NULL REFERENCES product_categories(name),
+        name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 3 AND 100),
+        description TEXT NOT NULL, PRIMARY KEY(category,name,description),
+        FOREIGN KEY(category,description) REFERENCES product_descriptions(category,description))""")
     for category in ('Computadoras', 'Monitores', 'Periféricos', 'Audio', 'Tablets', 'Redes', 'Componentes', 'Batería'):
         db.execute('INSERT OR IGNORE INTO product_categories VALUES (?)', (category,))
         for description in (f'{category}: producto nuevo con garantía.', f'{category}: equipo reacondicionado con pruebas funcionales.'):

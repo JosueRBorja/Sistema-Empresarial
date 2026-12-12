@@ -1,7 +1,7 @@
 import re
 from typing import Literal
 from pydantic import Field, field_validator
-from .validaciones import Input
+from .validaciones import Input, normalize_phone
 
 
 class ProductInput(Input):
@@ -41,6 +41,8 @@ class OrderInput(Input):
     delivery_address: str = Field(default='', max_length=250)
     contact_phone: str = Field(default='', max_length=25)
 
+    _normalize_phone = field_validator('contact_phone')(normalize_phone)
+
 
 class CheckoutInput(OrderInput):
     request_key: str = Field(min_length=20, max_length=100)
@@ -52,9 +54,7 @@ class CheckoutInput(OrderInput):
         if not value:
             return ''
         match = re.fullmatch(r'(?:\+593|0)?([0-9]{9})', re.sub(r'[ ().-]', '', value))
-        if not match:
-            raise ValueError('Ingresa 9 dígitos después de +593.')
-        return '+593' + match[1]
+        return '+593' + match[1] if match else value
 
 
 class DecisionInput(Input):
@@ -74,12 +74,18 @@ class AssemblyInput(Input):
     notes: str = Field(min_length=5, max_length=500)
 
 
+class OrganizationInput(Input):
+    name: str = Field(min_length=3, max_length=100)
+    document: str = Field(min_length=3, max_length=30)
+
+
 class UserInput(Input):
     name: str = Field(min_length=3, max_length=100)
     email: str = Field(min_length=5, max_length=120, pattern=r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
     password: str = Field(min_length=8, max_length=128)
     role: Literal['admin', 'client', 'sales', 'technician', 'inventory', 'finance']
     client_id: int | None = Field(default=None, gt=0)
+    organization_id: int | None = Field(default=None, gt=0)
 
 
 class UserUpdateInput(Input):
@@ -87,3 +93,4 @@ class UserUpdateInput(Input):
     email: str = Field(min_length=5, max_length=120, pattern=r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
     role: Literal['admin', 'client', 'sales', 'technician', 'inventory', 'finance']
     client_id: int | None = Field(default=None, gt=0)
+    organization_id: int | None = Field(default=None, gt=0)

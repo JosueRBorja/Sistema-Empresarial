@@ -6,6 +6,8 @@ import {
   X,
   AlertCircle,
   LogOut,
+  Sun,
+  Moon,
 } from "lucide-react";
 import Sidebar from "./componentes/organismos/MenuLateral";
 import Modal from "./componentes/organismos/Modal";
@@ -22,6 +24,7 @@ import Inventory from "./paginas/InventarioPiezas";
 import Traceability from "./paginas/Trazabilidad";
 import { api } from "./servicios/api";
 import Access from "./paginas/Acceso";
+import Home from "./paginas/InicioEmpresa";
 import CustomerStorefront from "./componentes/plantillas/PlantillaTienda";
 import { clearCart } from "./utilidades/carrito";
 import Catalog from "./paginas/Tienda";
@@ -32,6 +35,7 @@ import { can, pagesByRole, roleLabels } from "./utilidades/permisos";
 import Profile from "./componentes/organismos/Perfil";
 import { ResourcePhoto } from "./componentes/moleculas/IlustracionProducto";
 import Network from "./paginas/RedCircular";
+import { readPreference, writePreference } from "./utilidades/preferenciasTienda";
 import { FormRole } from "./utilidades/opcionesFormulario";
 
 const titles = {
@@ -56,11 +60,36 @@ const workspaceShortcuts = {
   finance: [],
 };
 
+const storeSections = new Set(["tienda", "productos", "programa-circular", "plan-canje"]);
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState("");
   const [accessMode, setAccessMode] = useState(null);
+  const [section, setSection] = useState(() => window.location.hash.slice(1));
+  const inStore = Boolean(user?.role === "client" || storeSections.has(section));
+
+  useEffect(() => {
+    const navigate = () => {
+      setAccessMode(null);
+      setSection(window.location.hash.slice(1));
+    };
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, []);
+
+  useEffect(() => {
+    if (checking || error || accessMode || (user && user.role !== "client")) return;
+    const target = document.getElementById(section);
+    if (target) target.scrollIntoView({ block: "start", behavior: "instant" });
+    else window.scrollTo(0, 0);
+  }, [accessMode, checking, error, section, user?.role]);
+
+  function openAccess(mode) {
+    setAccessMode(mode);
+    window.scrollTo(0, 0);
+  }
   async function check() {
     setChecking(true);
     setError("");
@@ -83,6 +112,8 @@ export default function App() {
   async function logout() {
     await api("/auth/logout", { method: "POST" });
     clearCart();
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setSection("");
     setUser(null);
   }
   if (checking)
@@ -108,16 +139,22 @@ export default function App() {
         initialMode={accessMode}
         onBack={() => setAccessMode(null)}
         onLogin={(account) => {
+          if (account.role === "client") {
+            window.history.replaceState(null, "", "#productos");
+            setSection("productos");
+          }
           setUser(account);
           setAccessMode(null);
         }}
       />
     );
+  if (!inStore) return <Home onAccess={openAccess} />;
   return (
     <CustomerStorefront
       key={user?.id || "visitor"}
       user={user}
-      onAccess={setAccessMode}
+      showTradeinGuide={section === "plan-canje"}
+      onAccess={openAccess}
       onLogout={logout}
       onUserUpdated={setUser}
     />
@@ -125,6 +162,13 @@ export default function App() {
 }
 
 function Workspace({ user, onLogout, onUserUpdated }) {
+  const themeKey = `awstore:theme:${user.id}`;
+  const [theme, setTheme] = useState(() => readPreference(themeKey, "light"));
+  function changeTheme(nextTheme) {
+    setTheme(nextTheme);
+    writePreference(themeKey, nextTheme);
+  }
+
   const [page, setPage] = useState(pagesByRole[user.role][0]);
   const [devices, setDevices] = useState([]);
   const [clients, setClients] = useState([]);
@@ -198,7 +242,7 @@ function Workspace({ user, onLogout, onUserUpdated }) {
   }
   const newDevice = () => setModal({ type: "device" });
   return (
-    <div className="app-shell">
+    <div className="app-shell workspace-renewed" data-store-theme={theme}>
       <Sidebar page={page} onNavigate={navigate} user={user} />
       <div className="main-shell">
         <header className="topbar">
@@ -349,7 +393,15 @@ function Workspace({ user, onLogout, onUserUpdated }) {
           }
           onClose={() => !deleting && setModal(null)}
         >
-          {modal.type === "profile" && <Profile user={user} onUpdated={onUserUpdated} />}
+          {modal.type === "profile" && <>
+            <Profile user={user} onUpdated={onUserUpdated} />
+            <fieldset className="store-appearance">
+              <legend>Apariencia</legend>
+              <Button type="button" variant="secondary" aria-pressed={theme === "light"} onClick={() => changeTheme("light")}><Sun size={17} aria-hidden="true" /> Claro</Button>
+              <Button type="button" variant="secondary" aria-pressed={theme === "dark"} onClick={() => changeTheme("dark")}><Moon size={17} aria-hidden="true" /> Oscuro</Button>
+              <small>Preferencia guardada para tu cuenta en este navegador.</small>
+            </fieldset>
+          </>}
           {modal.type === "client" && (
             <ClientForm
               initial={modal.record}

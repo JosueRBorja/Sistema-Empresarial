@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, Eye, EyeOff, Recycle } from "lucide-react";
+import { AsciiWake } from "../componentes/atomos/ASCIIWake";
 import Field from "../componentes/moleculas/CampoFormulario";
 import Button from "../componentes/atomos/Boton";
 import { api } from "../servicios/api";
@@ -25,12 +26,18 @@ export default function Access({ initialMode = "login", onLogin, onBack }) {
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
-  return <main className="account-access">
+  return <main className="account-access renewed-access" data-access-mode={mode}>
     <div className="access-shell">
       <header className="access-header">
         <span className="access-brand"><Recycle size={21} aria-hidden="true" /> AWStore</span>
         <Button type="button" variant="ghost" onClick={onBack}><ArrowLeft size={16} /> Volver a la tienda</Button>
       </header>
+      <div className="access-composition">
+      {mode === "login" && <div className="access-art">
+        <p>AWStore</p>
+        <h2>Tu tecnología.<br />Una nueva vida.</h2>
+        <div className="renewed-wake" aria-hidden="true"><AsciiWake size={8} /></div>
+      </div>}
       <section className="access-form-card" aria-labelledby="access-title">
       <h1 id="access-title">{mode === "register" ? "Crea tu cuenta" : "Inicia sesión"}</h1>
       <p className="access-intro">{mode === "register" ? "Regístrate para comprar y consultar tus pedidos." : "Usa tu correo y contraseña para acceder a AWStore."}</p>
@@ -41,7 +48,7 @@ export default function Access({ initialMode = "login", onLogin, onBack }) {
           setTermsAccepted(false);
         }}>{label}</button>)}</div>
       <form onSubmit={submit}>
-        {mode === "register" && <Field label="Nombre" autoComplete="name" required minLength={3} maxLength={100} value={name} onChange={e => setName(e.target.value)} />}
+        {mode === "register" && <Field label="Nombre" showExceptionHint={false} autoComplete="name" required minLength={3} maxLength={100} value={name} onChange={e => setName(e.target.value)} />}
         <Field label="Correo electrónico" type="email" autoComplete="username" required maxLength={120} value={email} onChange={e => setEmail(e.target.value)} />
         <Field label="Contraseña" showExceptionHint={false} type={showPassword ? "text" : "password"} autoComplete={mode === "register" ? "new-password" : "current-password"} required minLength={mode === "register" ? 8 : 1} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} />
         <button className="access-password-toggle" type="button" onClick={() => setShowPassword(value => !value)}>
@@ -67,6 +74,7 @@ export default function Access({ initialMode = "login", onLogin, onBack }) {
         <Button className="access-submit" disabled={busy || !termsAccepted}>{busy ? "Un momento…" : mode === "register" ? "Crear cuenta" : "Entrar"}</Button>
       </form>
       </section>
+      </div>
     </div>
   </main>;
 }

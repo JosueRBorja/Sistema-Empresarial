@@ -320,14 +320,14 @@ export default function Products({ notify, onChanged }) {
                             setModal({ type: "product", record: p })
                           }
                         >
-                          <Pencil size={16} />
+                          <Pencil size={16} aria-hidden="true" /> Editar
                         </Button>
                         <Button
                           variant="ghost"
                           aria-label={`Mover existencias de ${p.name}`}
                           onClick={() => setModal({ type: "stock", record: p })}
                         >
-                          <PackagePlus size={17} />
+                          <PackagePlus size={17} aria-hidden="true" /> Mover stock
                         </Button>
                         <Button
                           variant="ghost"
@@ -335,7 +335,7 @@ export default function Products({ notify, onChanged }) {
                           aria-label={`${p.active ? "Desactivar" : "Activar"} ${p.name}`}
                           onClick={() => toggle(p)}
                         >
-                          <Power size={16} />
+                          <Power size={16} aria-hidden="true" /> {p.active ? "Desactivar" : "Activar"}
                         </Button>
                       </div>
                     </td>

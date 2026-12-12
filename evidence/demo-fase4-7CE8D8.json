@@ -1,0 +1,104 @@
+{
+  "aplicacion": "http://127.0.0.1:5173/",
+  "organizacion": {
+    "id": 2,
+    "name": "Organización de prueba Fase 4 7CE8D8",
+    "document": "DEMO-7CE8D8"
+  },
+  "usuario": {
+    "id": 8,
+    "name": "Integrante de prueba 7CE8D8",
+    "email": "7ce8d8@demo-awstore.local",
+    "role": "technician"
+  },
+  "equipo": {
+    "id": 5,
+    "codigo": "RAEE-01D948E8",
+    "modelo": "Laptop de prueba Fase 4 7CE8D8"
+  },
+  "transferencia": 3,
+  "pasos": [
+    {
+      "paso": "Recepción",
+      "estado": "RECEPCIONADO",
+      "centro": "AWStore Quito"
+    },
+    {
+      "paso": "Envío a diagnóstico",
+      "estado": "EN_EVALUACION",
+      "centro": "AWStore Quito"
+    },
+    {
+      "paso": "Diagnóstico",
+      "estado": "CLASIFICADO",
+      "centro": "AWStore Quito"
+    },
+    {
+      "paso": "Reserva de un cupo",
+      "estado": "EN_TRASLADO",
+      "centro": "AWStore Quito"
+    },
+    {
+      "paso": "Confirmación bloqueada porque faltaba evidencia",
+      "estado": "EN_TRASLADO",
+      "centro": "AWStore Quito"
+    },
+    {
+      "paso": "Recepción confirmada en el taller",
+      "estado": "CLASIFICADO",
+      "centro": "Taller Técnico AWStore"
+    },
+    {
+      "paso": "Inicio explícito del tratamiento",
+      "estado": "EN_TRATAMIENTO",
+      "centro": "Taller Técnico AWStore"
+    },
+    {
+      "paso": "Destinos confirmados y expediente cerrado",
+      "estado": "CERRADO",
+      "centro": "Taller Técnico AWStore"
+    }
+  ],
+  "historial": [
+    {
+      "anterior": null,
+      "nuevo": "RECEPCIONADO"
+    },
+    {
+      "anterior": "RECEPCIONADO",
+      "nuevo": "EN_EVALUACION"
+    },
+    {
+      "anterior": "EN_EVALUACION",
+      "nuevo": "CLASIFICADO"
+    },
+    {
+      "anterior": "CLASIFICADO",
+      "nuevo": "EN_TRASLADO"
+    },
+    {
+      "anterior": "EN_TRASLADO",
+      "nuevo": "CLASIFICADO"
+    },
+    {
+      "anterior": "CLASIFICADO",
+      "nuevo": "EN_TRATAMIENTO"
+    },
+    {
+      "anterior": "EN_TRATAMIENTO",
+      "nuevo": "CERRADO"
+    }
+  ],
+  "destinos": [
+    {
+      "componente": "Placa principal",
+      "destino": "Reacondicionamiento interno de prueba",
+      "tipo": "REUTILIZACION"
+    },
+    {
+      "componente": "Batería",
+      "destino": "Disposición segura de prueba",
+      "tipo": "DISPOSICION"
+    }
+  ]
+}

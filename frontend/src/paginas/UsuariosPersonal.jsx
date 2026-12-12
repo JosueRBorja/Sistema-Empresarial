@@ -18,7 +18,7 @@ import { api } from "../servicios/api";
 import { roleLabels } from "../utilidades/permisos";
 import { formatDate } from "../utilidades/formato";
 
-function AccountForm({ initial, clients, onSaved }) {
+function AccountForm({ initial, clients, organizations, onSaved }) {
   const [values, setValues] = useState(
     initial
       ? {
@@ -26,8 +26,9 @@ function AccountForm({ initial, clients, onSaved }) {
           email: initial.email,
           role: initial.role,
           client_id: initial.client_id || "",
+          organization_id: initial.organization_id || "",
         }
-      : { name: "", email: "", password: "", role: "sales", client_id: "" },
+      : { name: "", email: "", password: "", role: "sales", client_id: "", organization_id: "" },
   );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,6 +46,7 @@ function AccountForm({ initial, clients, onSaved }) {
         body: {
           ...values,
           client_id: values.role === "client" ? Number(values.client_id) : null,
+          organization_id: values.organization_id ? Number(values.organization_id) : null,
         },
       });
       onSaved(
@@ -96,6 +98,12 @@ function AccountForm({ initial, clients, onSaved }) {
           </option>
         ))}
       </Field>
+      <Field label="Organización" as="select" {...field("organization_id")}>
+        <option value="">Sin organización asignada</option>
+        {organizations.map((organization) => (
+          <option key={organization.id} value={organization.id}>{organization.name}</option>
+        ))}
+      </Field>
       {values.role === "client" && (
         <Field
           label="Ficha de cliente asociada"
@@ -128,6 +136,7 @@ function AccountForm({ initial, clients, onSaved }) {
 export default function Team({ clients, notify, user }) {
   const users = useResource("/users");
   const events = useResource("/business-events");
+  const organizations = useResource("/organizations");
   const [modal, setModal] = useState(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
@@ -143,6 +152,21 @@ export default function Team({ clients, notify, user }) {
     users.reload();
     events.reload();
     notify(message);
+  }
+  async function addOrganization(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const data = new FormData(event.currentTarget);
+      await api("/organizations", { method: "POST", body: Object.fromEntries(data) });
+      organizations.reload();
+      saved("Organización creada.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
   }
   async function toggle() {
     setBusy(true);
@@ -169,9 +193,12 @@ export default function Team({ clients, notify, user }) {
             puede entrar.
           </p>
         </div>
-        <Button onClick={() => setModal({ type: "account" })}>
-          Nueva cuenta
-        </Button>
+        <div className="form-actions">
+          <Button variant="secondary" onClick={() => { setError(""); setModal({ type: "organization" }); }}>
+            Nueva organización
+          </Button>
+          <Button onClick={() => setModal({ type: "account" })}>Nueva cuenta</Button>
+        </div>
       </section>
       <section className="stats-grid">
         <StatCard
@@ -242,7 +269,7 @@ export default function Team({ clients, notify, user }) {
                         <span className="code">Tu cuenta</span>
                       )}
                     </td>
-                    <td>{u.email}</td>
+                    <td>{u.email}{u.organization_name && <small> · {u.organization_name}</small>}</td>
                     <td>{roleLabels[u.role]}</td>
                     <td>
                       <Badge value={u.active ? "ACTIVO" : "INACTIVO"} />
@@ -257,7 +284,7 @@ export default function Team({ clients, notify, user }) {
                             setModal({ type: "account", record: u })
                           }
                         >
-                          <Pencil size={16} />
+                          <Pencil size={16} aria-hidden="true" /> Editar cuenta
                         </Button>
                         <Button
                           variant="ghost"
@@ -268,7 +295,7 @@ export default function Team({ clients, notify, user }) {
                             setModal({ type: "toggle", record: u });
                           }}
                         >
-                          <Power size={16} />
+                          <Power size={16} aria-hidden="true" /> Cambiar acceso
                         </Button>
                       </div>
                     </td>
@@ -321,7 +348,7 @@ export default function Team({ clients, notify, user }) {
       {modal && (
         <Modal
           title={
-            modal.type === "toggle"
+            modal.type === "organization" ? "Nueva organización" : modal.type === "toggle"
               ? `${modal.record.active ? "Desactivar" : "Activar"} acceso`
               : modal.record
                 ? "Editar cuenta"
@@ -333,8 +360,16 @@ export default function Team({ clients, notify, user }) {
             <AccountForm
               initial={modal.record}
               clients={clients}
+              organizations={organizations.data}
               onSaved={saved}
             />
+          ) : modal.type === "organization" ? (
+            <form onSubmit={addOrganization}>
+              <Field label="Nombre de la organización" name="name" required minLength={3} maxLength={100} />
+              <Field label="Documento" name="document" required minLength={3} maxLength={30} />
+              {error && <p className="error" role="alert">{error}</p>}
+              <div className="form-actions"><Button disabled={busy}>Guardar organización</Button></div>
+            </form>
           ) : (
             <>
               <p>

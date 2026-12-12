@@ -1,0 +1,490 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "AWStore read-only Identity Center profiles. Pass existing group IDs to assign them.",
+  "Parameters": {
+    "InstanceArn": {
+      "Type": "String"
+    },
+    "Bucket": {
+      "Type": "String"
+    },
+    "DistributionId": {
+      "Type": "String"
+    },
+    "ApiLogGroup": {
+      "Type": "String"
+    },
+    "DashboardName": {
+      "Type": "String"
+    },
+    "FrontendGroupId": {
+      "Type": "String",
+      "Default": ""
+    },
+    "BackendGroupId": {
+      "Type": "String",
+      "Default": ""
+    },
+    "DatabaseGroupId": {
+      "Type": "String",
+      "Default": ""
+    },
+    "BackendSqlGroupId": {
+      "Type": "String",
+      "Default": ""
+    },
+    "SupervisorGroupId": {
+      "Type": "String",
+      "Default": ""
+    }
+  },
+  "Conditions": {
+    "AssignFrontend": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "FrontendGroupId"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "AssignBackend": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "BackendGroupId"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "AssignDatabase": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "DatabaseGroupId"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "AssignBackendSql": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "BackendSqlGroupId"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "AssignSupervisor": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "SupervisorGroupId"
+            },
+            ""
+          ]
+        }
+      ]
+    }
+  },
+  "Resources": {
+    "FrontendPermissions": {
+      "Type": "AWS::SSO::PermissionSet",
+      "Properties": {
+        "InstanceArn": {
+          "Ref": "InstanceArn"
+        },
+        "Name": "AWStore-Frontend",
+        "SessionDuration": "PT1H",
+        "InlinePolicy": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "cloudfront:GetDistribution",
+                "cloudfront:GetDistributionConfig"
+              ],
+              "Resource": {
+                "Fn::Sub": "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DistributionId}"
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "s3:ListBucket"
+              ],
+              "Resource": {
+                "Fn::Sub": "arn:${AWS::Partition}:s3:::${Bucket}"
+              },
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "site/",
+                    "site/*"
+                  ]
+                }
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "s3:GetObject"
+              ],
+              "Resource": {
+                "Fn::Sub": "arn:${AWS::Partition}:s3:::${Bucket}/site/*"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "FrontendAssignment": {
+      "Type": "AWS::SSO::Assignment",
+      "Properties": {
+        "InstanceArn": {
+          "Ref": "InstanceArn"
+        },
+        "PermissionSetArn": {
+          "Fn::GetAtt": [
+            "FrontendPermissions",
+            "PermissionSetArn"
+          ]
+        },
+        "PrincipalId": {
+          "Ref": "FrontendGroupId"
+        },
+        "PrincipalType": "GROUP",
+        "TargetId": {
+          "Ref": "AWS::AccountId"
+        },
+        "TargetType": "AWS_ACCOUNT"
+      },
+      "Condition": "AssignFrontend"
+    },
+    "BackendPermissions": {
+      "Type": "AWS::SSO::PermissionSet",
+      "Properties": {
+        "InstanceArn": {
+          "Ref": "InstanceArn"
+        },
+        "Name": "AWStore-Backend",
+        "SessionDuration": "PT1H",
+        "InlinePolicy": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "elasticloadbalancing:DescribeLoadBalancers",
+                "elasticloadbalancing:DescribeTargetGroups",
+                "elasticloadbalancing:DescribeTargetHealth",
+                "autoscaling:DescribeAutoScalingGroups",
+                "ec2:DescribeInstances"
+              ],
+              "Resource": "*"
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "logs:GetLogEvents",
+                "logs:FilterLogEvents",
+                "logs:DescribeLogStreams"
+              ],
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${ApiLogGroup}"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${ApiLogGroup}:*"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "BackendAssignment": {
+      "Type": "AWS::SSO::Assignment",
+      "Properties": {
+        "InstanceArn": {
+          "Ref": "InstanceArn"
+        },
+        "PermissionSetArn": {
+          "Fn::GetAtt": [
+            "BackendPermissions",
+            "PermissionSetArn"
+          ]
+        },
+        "PrincipalId": {
+          "Ref": "BackendGroupId"
+        },
+        "PrincipalType": "GROUP",
+        "TargetId": {
+          "Ref": "AWS::AccountId"
+        },
+        "TargetType": "AWS_ACCOUNT"
+      },
+      "Condition": "AssignBackend"
+    },
+    "DatabasePermissions": {
+      "Type": "AWS::SSO::PermissionSet",
+      "Properties": {
+        "InstanceArn": {
+          "Ref": "InstanceArn"
+        },
+        "Name": "AWStore-Database",
+        "SessionDuration": "PT1H",
+        "InlinePolicy": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "rds:DescribeDBInstances",
+                "rds:DescribeDBSnapshots"
+              ],
+              "Resource": "*"
+            }
+          ]
+        }
+      }
+    },
+    "DatabaseAssignment": {
+      "Type": "AWS::SSO::Assignment",
+      "Properties": {
+        "InstanceArn": {
+          "Ref": "InstanceArn"
+        },
+        "PermissionSetArn": {
+          "Fn::GetAtt": [
+            "DatabasePermissions",
+            "PermissionSetArn"
+          ]
+        },
+        "PrincipalId": {
+          "Ref": "DatabaseGroupId"
+        },
+        "PrincipalType": "GROUP",
+        "TargetId": {
+          "Ref": "AWS::AccountId"
+        },
+        "TargetType": "AWS_ACCOUNT"
+      },
+      "Condition": "AssignDatabase"
+    },
+    "BackendSqlPermissions": {
+      "Type": "AWS::SSO::PermissionSet",
+      "Properties": {
+        "InstanceArn": {
+          "Ref": "InstanceArn"
+        },
+        "Name": "AWStore-BackendSql",
+        "SessionDuration": "PT1H",
+        "InlinePolicy": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "elasticloadbalancing:DescribeLoadBalancers",
+                "elasticloadbalancing:DescribeTargetGroups",
+                "elasticloadbalancing:DescribeTargetHealth",
+                "autoscaling:DescribeAutoScalingGroups",
+                "ec2:DescribeInstances"
+              ],
+              "Resource": "*"
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "logs:GetLogEvents",
+                "logs:FilterLogEvents",
+                "logs:DescribeLogStreams"
+              ],
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${ApiLogGroup}"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${ApiLogGroup}:*"
+                }
+              ]
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "rds:DescribeDBInstances",
+                "rds:DescribeDBSnapshots"
+              ],
+              "Resource": "*"
+            }
+          ]
+        }
+      }
+    },
+    "BackendSqlAssignment": {
+      "Type": "AWS::SSO::Assignment",
+      "Properties": {
+        "InstanceArn": {
+          "Ref": "InstanceArn"
+        },
+        "PermissionSetArn": {
+          "Fn::GetAtt": [
+            "BackendSqlPermissions",
+            "PermissionSetArn"
+          ]
+        },
+        "PrincipalId": {
+          "Ref": "BackendSqlGroupId"
+        },
+        "PrincipalType": "GROUP",
+        "TargetId": {
+          "Ref": "AWS::AccountId"
+        },
+        "TargetType": "AWS_ACCOUNT"
+      },
+      "Condition": "AssignBackendSql"
+    },
+    "SupervisorPermissions": {
+      "Type": "AWS::SSO::PermissionSet",
+      "Properties": {
+        "InstanceArn": {
+          "Ref": "InstanceArn"
+        },
+        "Name": "AWStore-Supervisor",
+        "SessionDuration": "PT1H",
+        "InlinePolicy": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "cloudfront:GetDistribution",
+                "cloudfront:GetDistributionConfig"
+              ],
+              "Resource": {
+                "Fn::Sub": "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DistributionId}"
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "s3:ListBucket"
+              ],
+              "Resource": {
+                "Fn::Sub": "arn:${AWS::Partition}:s3:::${Bucket}"
+              },
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "site/",
+                    "site/*"
+                  ]
+                }
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "s3:GetObject"
+              ],
+              "Resource": {
+                "Fn::Sub": "arn:${AWS::Partition}:s3:::${Bucket}/site/*"
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "elasticloadbalancing:DescribeLoadBalancers",
+                "elasticloadbalancing:DescribeTargetGroups",
+                "elasticloadbalancing:DescribeTargetHealth",
+                "autoscaling:DescribeAutoScalingGroups",
+                "ec2:DescribeInstances"
+              ],
+              "Resource": "*"
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "logs:GetLogEvents",
+                "logs:FilterLogEvents",
+                "logs:DescribeLogStreams"
+              ],
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${ApiLogGroup}"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${ApiLogGroup}:*"
+                }
+              ]
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "rds:DescribeDBInstances",
+                "rds:DescribeDBSnapshots"
+              ],
+              "Resource": "*"
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "cloudwatch:GetDashboard"
+              ],
+              "Resource": {
+                "Fn::Sub": "arn:${AWS::Partition}:cloudwatch::${AWS::AccountId}:dashboard/${DashboardName}"
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "cloudwatch:GetMetricData",
+                "cloudwatch:GetMetricStatistics",
+                "cloudwatch:ListMetrics"
+              ],
+              "Resource": "*"
+            }
+          ]
+        }
+      }
+    },
+    "SupervisorAssignment": {
+      "Type": "AWS::SSO::Assignment",
+      "Properties": {
+        "InstanceArn": {
+          "Ref": "InstanceArn"
+        },
+        "PermissionSetArn": {
+          "Fn::GetAtt": [
+            "SupervisorPermissions",
+            "PermissionSetArn"
+          ]
+        },
+        "PrincipalId": {
+          "Ref": "SupervisorGroupId"
+        },
+        "PrincipalType": "GROUP",
+        "TargetId": {
+          "Ref": "AWS::AccountId"
+        },
+        "TargetType": "AWS_ACCOUNT"
+      },
+      "Condition": "AssignSupervisor"
+    }
+  }
+}

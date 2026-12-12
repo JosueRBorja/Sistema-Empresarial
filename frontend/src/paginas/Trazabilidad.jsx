@@ -150,6 +150,18 @@ export default function Traceability({
       setBusy(false);
     }
   }
+  async function treatment() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api("/devices/" + detail.id + "/treatment", { method: "POST" });
+      saved(result.message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function upload(e) {
     const input = e.target;
     const file = input.files[0];
@@ -254,6 +266,9 @@ export default function Traceability({
                 <div className="dossier-actions">
                   <Badge value={detail.status} />
                   {detail.classification !== "PENDIENTE" && <Badge value={detail.classification} />}
+                  {detail.status === "CLASIFICADO" && !detail.active_transfer_id && can(user, "inventory") && (
+                    <Button disabled={busy} onClick={treatment}>Iniciar tratamiento</Button>
+                  )}
                   {detail.status === "RECEPCIONADO" && can(user, "sales") && (
                     <Button disabled={busy} onClick={workshop}>
                       Enviar al taller <ArrowRight size={16} />
@@ -371,6 +386,30 @@ export default function Traceability({
                   <h2>
                     <Clock3 size={19} /> Historial del equipo
                   </h2>
+                  {detail.receipt && <p className="section-hint">
+                    Recepción {({
+                      DIRECTA: "directa",
+                      LOTE: "por lote",
+                      RECOLECCION: "por recolección",
+                      CANJE: "por canje",
+                      LEGADO: "anterior a la migración",
+                    })[detail.receipt.channel]}
+                    {detail.receipt.center_name && (" · " + detail.receipt.center_name)}
+                    {detail.receipt.responsible && (" · " + detail.receipt.responsible)}
+                  </p>}
+                  {!!detail.state_history?.length && <details>
+                    <summary>Estados registrados en la base de datos</summary>
+                    <ol>
+                      {detail.state_history.map((entry) => (
+                        <li key={entry.id}>
+                          {entry.origin === "migration" && "Estado al migrar: "}
+                          {entry.old_status && (entry.old_status.replaceAll("_", " ") + " → ")}
+                          {entry.new_status.replaceAll("_", " ")}
+                          {entry.responsible && (" · " + entry.responsible)}
+                        </li>
+                      ))}
+                    </ol>
+                  </details>}
                   <ol className="timeline">
                     {detail.events.map((event) => (
                       <li key={event.id}>

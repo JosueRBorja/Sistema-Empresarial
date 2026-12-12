@@ -130,7 +130,7 @@ export default function Inventory({ components, onSelect }) {
                         aria-label={`Ver equipo ${c.code}`}
                         onClick={() => onSelect(c.device_id)}
                       >
-                        <ArrowUpRight size={19} />
+                        <ArrowUpRight size={17} aria-hidden="true" /> Ver equipo
                       </Button>
                     </td>
                   </tr>

@@ -9,6 +9,8 @@ export const statusLabels = {
   RECEPCIONADO: "Recibido",
   EN_EVALUACION: "En diagnóstico",
   CLASIFICADO: "Clasificado",
+  EN_TRASLADO: "En traslado",
+  EN_TRATAMIENTO: "En tratamiento",
   CERRADO: "Cerrado",
   REUTILIZABLE: "Se reutiliza",
   REPARABLE: "Se repara",

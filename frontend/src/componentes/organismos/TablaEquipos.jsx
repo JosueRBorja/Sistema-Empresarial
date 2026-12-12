@@ -1,4 +1,5 @@
 import { ArrowUpRight, Pencil, Trash2 } from "lucide-react";
+import { ResourcePhoto } from "../moleculas/IlustracionProducto";
 import Badge from "../atomos/EtiquetaEstado";
 import Button from "../atomos/Boton";
 import EmptyState from "../moleculas/EstadoVacio";
@@ -23,7 +24,7 @@ export default function DeviceTable({ devices, onSelect, onEdit, onDelete }) {
             <th>Ubicación</th>
             <th>Ingreso</th>
             <th>
-              <span className="sr-only">Acciones</span>
+              Acciones
             </th>
           </tr>
         </thead>
@@ -31,13 +32,16 @@ export default function DeviceTable({ devices, onSelect, onEdit, onDelete }) {
           {devices.map((device) => (
             <tr key={device.id}>
               <td>
-                <button
-                  className="text-link device-name"
-                  onClick={() => onSelect(device.id)}
-                >
-                  {device.model}
-                </button>
-                <span className="code">{device.code}</span>
+                <div className="device-identity">
+                  {device.photo_filename && <ResourcePhoto record={device} kind="devices" className="device-thumbnail" />}
+                  <div>
+                    <button className="text-link device-name" onClick={() => onSelect(device.id)}>
+                      {device.model}
+                    </button>
+                    <span className="code">{device.code}</span>
+                    {device.category && <span className="device-category">{device.category}</span>}
+                  </div>
+                </div>
               </td>
               <td>{device.client_name}</td>
               <td>
@@ -54,14 +58,14 @@ export default function DeviceTable({ devices, onSelect, onEdit, onDelete }) {
                         aria-label={`Editar ${device.code}`}
                         onClick={() => onEdit(device)}
                       >
-                        <Pencil size={16} />
+                        <Pencil size={16} aria-hidden="true" /> Editar
                       </Button>
                       <Button
                         variant="ghost"
                         aria-label={`Eliminar ${device.code}`}
                         onClick={() => onDelete(device)}
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={16} aria-hidden="true" /> Eliminar
                       </Button>
                     </>
                   )}
@@ -70,7 +74,7 @@ export default function DeviceTable({ devices, onSelect, onEdit, onDelete }) {
                     aria-label={`Ver expediente ${device.code}`}
                     onClick={() => onSelect(device.id)}
                   >
-                    <ArrowUpRight size={19} />
+                    <ArrowUpRight size={17} aria-hidden="true" /> Ver expediente
                   </Button>
                 </div>
               </td>

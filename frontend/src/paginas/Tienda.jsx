@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus, Search, Leaf, CheckCircle2, ShoppingBag } from "lucide-react";
+import { Search, Leaf, CheckCircle2, ShoppingBag, ArrowDownRight, Heart, LayoutGrid, ShoppingCart, ClipboardPlus, RotateCcw } from "lucide-react";
+import { AsciiWake } from "../componentes/atomos/ASCIIWake";
+import { LabelInput, Like } from "../componentes/moleculas/InteraccionesTienda";
+import { readPreference, writePreference } from "../utilidades/preferenciasTienda";
 import useResource from "../hooks/usarRecurso";
 import { api } from "../servicios/api";
+import { categoryIcon } from "../utilidades/iconosCatalogo";
 import { money } from "../utilidades/dinero";
 import { readCart, saveCart, clearCart } from "../utilidades/carrito";
 import Button from "../componentes/atomos/Boton";
@@ -20,6 +24,9 @@ export default function Shop({
   cartOpen,
   onCloseCart,
   onCartCount,
+  onRegister,
+  onCatalogReady,
+  hideHero = false,
 }) {
   const shopper = !user || user.role === "client";
   const {
@@ -28,7 +35,20 @@ export default function Shop({
     error,
     reload,
   } = useResource(shopper ? "/catalog" : "/products");
+  useEffect(() => {
+    if (!loading) onCatalogReady?.();
+  }, [loading, onCatalogReady]);
+
   const [search, setSearch] = useState("");
+  const favoritesKey = `awstore:favorites:${user?.id ?? "visitor"}`;
+  const [favorites, setFavorites] = useState(() => readPreference(favoritesKey, []));
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+
+  function toggleFavorite(id) {
+    const next = favorites.includes(id) ? favorites.filter(item => item !== id) : [...favorites, id];
+    setFavorites(next);
+    writePreference(favoritesKey, next);
+  }
   const [filter, setFilter] = useState("");
   const [category, setCategory] = useState("");
   const [sort, setSort] = useState("default");
@@ -113,10 +133,13 @@ export default function Shop({
   let list = products.filter(
     (p) =>
       p.active &&
+      (!shopper || !favoritesOnly || favorites.includes(p.id)) &&
       (!filter || p.condition === filter) &&
       (!category || p.category === category) &&
-      `${p.name} ${p.category}`.toLowerCase().includes(search.toLowerCase()),
+      `${p.name} ${p.category} ${shopper ? "" : p.sku ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()),
   );
+  const AddIcon = shopper ? ShoppingCart : ClipboardPlus;
+  const addLabel = shopper ? "Añadir al carrito" : "Añadir al pedido";
   if (sort !== "default")
     list = [...list].sort((a, b) =>
       sort === "low"
@@ -125,25 +148,40 @@ export default function Shop({
     );
   return (
     <>
-      <section className="shop-banner">
+      {shopper && !hideHero && <section className="renewed-hero">
+        <div className="renewed-hero-copy">
+          <span className="renewed-kicker"><Leaf size={16} aria-hidden="true" /> Tecnología circular</span>
+          <h1>Tu próximo equipo tiene <em>mucho por dar.</em></h1>
+          <p>Explora tecnología nueva y reacondicionada. Encuentra lo que necesitas y dale una segunda vida a lo que ya no usas.</p>
+          <div className="renewed-actions">
+            <a className="button button--primary" href="#productos">Explorar catálogo <ArrowDownRight size={18} aria-hidden="true" /></a>
+            {!user && onRegister && <Button type="button" variant="secondary" onClick={onRegister}>Crear cuenta</Button>}
+          </div>
+        </div>
+        <figure className="renewed-brand-art" aria-hidden="true">
+          <span className="renewed-wordmark">AW<span>Store</span></span>
+          <div className="renewed-wake"><AsciiWake size={8} /></div>
+        </figure>
+      </section>}
+      {!shopper && <section className="shop-banner operational-catalog-banner">
         <div>
           <h1>
-            Tecnología nueva y <span className="crayon-title">reacondicionada</span>
+            Catálogo para ventas
           </h1>
           <p>
-            Encuentra computadoras, monitores, audio, componentes y accesorios para tu próximo equipo.
+            Consulta precios y existencias, y reúne los productos del pedido.
           </p>
           <a className="button button--primary shop-explore" href="#productos">Explorar productos</a>
           <div className="shop-promises">
             <span>
-              <Leaf size={16} /> Opciones reacondicionadas
+              <ClipboardPlus size={16} aria-hidden="true" /> Productos del pedido
             </span>
             <span>
-              <ShoppingBag size={16} /> Retiro en tienda o entrega
+              <ShoppingBag size={16} aria-hidden="true" /> Consulta de existencias
             </span>
           </div>
         </div>
-      </section>
+      </section>}
       {receipt && (
         <section
           className="purchase-success"
@@ -172,42 +210,47 @@ export default function Shop({
           </button>
         </section>
       )}
-      <div className="shop-layout" id="productos" tabIndex={-1}>
+      <div className="shop-layout role-catalog" id="productos" tabIndex={-1}>
         <section>
           <h2 className="shop-catalog-title">Catálogo de productos</h2>
+          <p className="section-hint catalog-photo-note">
+            Fotos de referencia para los productos de demostración.{" "}
+            <a href={import.meta.env.BASE_URL + "fotos-catalogo/creditos.html"} target="_blank" rel="noreferrer">Créditos de las fotos</a>
+          </p>
           <div className="filter-tabs shop-categories" role="group" aria-label="Categorías">
             <button
               className={!category ? "selected" : ""}
               aria-pressed={!category}
               onClick={() => setCategory("")}
             >
-              Todos
+              <LayoutGrid size={16} aria-hidden="true" /> Todos
             </button>
             {[
               ...new Set(
                 products.filter((p) => p.active).map((p) => p.category),
               ),
-            ].map((c) => (
-              <button
+            ].map((c) => {
+              const Icon = categoryIcon(c);
+              return <button
                 key={c}
                 className={category === c ? "selected" : ""}
                 aria-pressed={category === c}
                 onClick={() => setCategory(c)}
               >
-                {c}
-              </button>
-            ))}
+                <Icon size={16} aria-hidden="true" /> {c}
+              </button>;
+            })}
           </div>
           <div className="shop-toolbar">
-            <div className="search-box">
+            {shopper ? <LabelInput value={search} onChange={setSearch} /> : <div className="search-box">
               <Search size={17} />
               <input
                 aria-label="Buscar productos"
-                placeholder="Busca un equipo, componente o accesorio"
+                placeholder="Buscar por nombre, categoría o SKU"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-            </div>
+            </div>}
             <select
               aria-label="Condición de productos"
               value={filter}
@@ -228,9 +271,12 @@ export default function Shop({
             </select>
           </div>
           <div className="gallery-caption">
+            {shopper && <button className="store-favorites-filter" type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}>
+              <Heart size={17} aria-hidden="true" /> Favoritos ({favorites.length})
+            </button>}
             <span role="status">{loading ? "Cargando productos…" : error ? "" : `${list.length} ${list.length === 1 ? "producto encontrado" : "productos encontrados"}`}</span>
             {(search || filter || category || sort !== "default") && (
-              <button className="text-link" onClick={() => { setSearch(""); setFilter(""); setCategory(""); setSort("default"); }}>Limpiar filtros</button>
+              <button className="text-link" onClick={() => { setSearch(""); setFilter(""); setCategory(""); setSort("default"); }}><RotateCcw size={14} aria-hidden="true" /> Limpiar filtros</button>
             )}
             {!shopper && (
               <button
@@ -253,6 +299,7 @@ export default function Shop({
               {list.map((p, i) => {
                 return (
                   <article className="product-card" key={p.id}>
+                    {shopper && <Like active={favorites.includes(p.id)} name={p.name} onClick={() => toggleFavorite(p.id)} />}
                     <button
                       className={`product-art product-art--${i % 4}`}
                       aria-label={`Ver detalles de ${p.name}`}
@@ -267,10 +314,11 @@ export default function Shop({
                           : "REACONDICIONADO"}
                       </span>
                       <h2>{p.name}</h2>
+                      {!shopper && p.sku && <span className="code">{p.sku}</span>}
                       <p>{p.description}</p>
                       <div className="product-price">
                         <strong>{money(p.price_cents)}</strong>
-                        <span>
+                        <span className="catalog-stock" data-available={p.stock > 0}>
                           {p.stock
                             ? `${p.stock} ${p.stock === 1 ? "disponible" : "disponibles"}`
                             : "Agotado"}
@@ -283,10 +331,10 @@ export default function Shop({
                         }
                         onClick={() => quantity(p, 1)}
                       >
-                        <Plus size={16} />
-                        {cart[p.id]
-                          ? `Añadir otro · ${cart[p.id]} en carrito`
-                          : "Añadir al carrito"}
+                        <AddIcon size={17} aria-hidden="true" />
+                        {!p.stock ? "Agotado" : cart[p.id]
+                          ? `Añadir otra unidad · ${cart[p.id]}`
+                          : addLabel}
                       </Button>
                     </div>
                   </article>
@@ -355,7 +403,7 @@ export default function Shop({
                 setDetail(null);
               }}
             >
-              Añadir al carrito
+              <AddIcon size={17} aria-hidden="true" /> {detail.stock ? addLabel : "Agotado"}
             </Button>
           </div>
         </Modal>

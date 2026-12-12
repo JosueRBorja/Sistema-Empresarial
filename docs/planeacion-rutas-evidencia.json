@@ -1,0 +1,275 @@
+{
+  "networkUnchanged": true,
+  "results": {
+    "via-taller": {
+      "scenario": "via-taller",
+      "source": {
+        "id": 1,
+        "name": "A · Acopio",
+        "location": "Parque La Carolina, Quito, Ecuador"
+      },
+      "target": {
+        "id": 3,
+        "name": "C · Distribución",
+        "location": "Plaza Grande, Quito, Ecuador"
+      },
+      "centers": [
+        {
+          "id": 1,
+          "name": "A · Acopio",
+          "location": "Parque La Carolina, Quito, Ecuador"
+        },
+        {
+          "id": 2,
+          "name": "B · Taller",
+          "location": "Parque El Ejido, Quito, Ecuador"
+        },
+        {
+          "id": 3,
+          "name": "C · Distribución",
+          "location": "Plaza Grande, Quito, Ecuador"
+        }
+      ],
+      "edges": [
+        {
+          "source_id": 1,
+          "target_id": 2,
+          "minutes": 10
+        },
+        {
+          "source_id": 2,
+          "target_id": 3,
+          "minutes": 12
+        },
+        {
+          "source_id": 1,
+          "target_id": 3,
+          "minutes": 30
+        }
+      ],
+      "route": {
+        "minutes": 22,
+        "stops": [
+          {
+            "id": 1,
+            "name": "A · Acopio",
+            "location": "Parque La Carolina, Quito, Ecuador"
+          },
+          {
+            "id": 2,
+            "name": "B · Taller",
+            "location": "Parque El Ejido, Quito, Ecuador"
+          },
+          {
+            "id": 3,
+            "name": "C · Distribución",
+            "location": "Plaza Grande, Quito, Ecuador"
+          }
+        ],
+        "legs": [
+          {
+            "source_id": 1,
+            "target_id": 2,
+            "minutes": 10
+          },
+          {
+            "source_id": 2,
+            "target_id": 3,
+            "minutes": 12
+          }
+        ]
+      }
+    },
+    "sin-regreso": {
+      "scenario": "sin-regreso",
+      "source": {
+        "id": 3,
+        "name": "C · Distribución",
+        "location": "Plaza Grande, Quito, Ecuador"
+      },
+      "target": {
+        "id": 1,
+        "name": "A · Acopio",
+        "location": "Parque La Carolina, Quito, Ecuador"
+      },
+      "centers": [
+        {
+          "id": 1,
+          "name": "A · Acopio",
+          "location": "Parque La Carolina, Quito, Ecuador"
+        },
+        {
+          "id": 2,
+          "name": "B · Taller",
+          "location": "Parque El Ejido, Quito, Ecuador"
+        },
+        {
+          "id": 3,
+          "name": "C · Distribución",
+          "location": "Plaza Grande, Quito, Ecuador"
+        }
+      ],
+      "edges": [
+        {
+          "source_id": 1,
+          "target_id": 2,
+          "minutes": 10
+        },
+        {
+          "source_id": 2,
+          "target_id": 3,
+          "minutes": 12
+        },
+        {
+          "source_id": 1,
+          "target_id": 3,
+          "minutes": 30
+        }
+      ],
+      "route": null
+    },
+    "con-regreso": {
+      "scenario": "con-regreso",
+      "source": {
+        "id": 3,
+        "name": "C · Distribución",
+        "location": "Plaza Grande, Quito, Ecuador"
+      },
+      "target": {
+        "id": 1,
+        "name": "A · Acopio",
+        "location": "Parque La Carolina, Quito, Ecuador"
+      },
+      "centers": [
+        {
+          "id": 1,
+          "name": "A · Acopio",
+          "location": "Parque La Carolina, Quito, Ecuador"
+        },
+        {
+          "id": 2,
+          "name": "B · Taller",
+          "location": "Parque El Ejido, Quito, Ecuador"
+        },
+        {
+          "id": 3,
+          "name": "C · Distribución",
+          "location": "Plaza Grande, Quito, Ecuador"
+        }
+      ],
+      "edges": [
+        {
+          "source_id": 1,
+          "target_id": 2,
+          "minutes": 10
+        },
+        {
+          "source_id": 2,
+          "target_id": 3,
+          "minutes": 12
+        },
+        {
+          "source_id": 1,
+          "target_id": 3,
+          "minutes": 30
+        },
+        {
+          "source_id": 3,
+          "target_id": 1,
+          "minutes": 35
+        }
+      ],
+      "route": {
+        "minutes": 35,
+        "stops": [
+          {
+            "id": 3,
+            "name": "C · Distribución",
+            "location": "Plaza Grande, Quito, Ecuador"
+          },
+          {
+            "id": 1,
+            "name": "A · Acopio",
+            "location": "Parque La Carolina, Quito, Ecuador"
+          }
+        ],
+        "legs": [
+          {
+            "source_id": 3,
+            "target_id": 1,
+            "minutes": 35
+          }
+        ]
+      }
+    },
+    "via-directa": {
+      "scenario": "via-directa",
+      "source": {
+        "id": 1,
+        "name": "A · Acopio",
+        "location": "Parque La Carolina, Quito, Ecuador"
+      },
+      "target": {
+        "id": 3,
+        "name": "C · Distribución",
+        "location": "Plaza Grande, Quito, Ecuador"
+      },
+      "centers": [
+        {
+          "id": 1,
+          "name": "A · Acopio",
+          "location": "Parque La Carolina, Quito, Ecuador"
+        },
+        {
+          "id": 2,
+          "name": "B · Taller",
+          "location": "Parque El Ejido, Quito, Ecuador"
+        },
+        {
+          "id": 3,
+          "name": "C · Distribución",
+          "location": "Plaza Grande, Quito, Ecuador"
+        }
+      ],
+      "edges": [
+        {
+          "source_id": 1,
+          "target_id": 2,
+          "minutes": 10
+        },
+        {
+          "source_id": 2,
+          "target_id": 3,
+          "minutes": 12
+        },
+        {
+          "source_id": 1,
+          "target_id": 3,
+          "minutes": 18
+        }
+      ],
+      "route": {
+        "minutes": 18,
+        "stops": [
+          {
+            "id": 1,
+            "name": "A · Acopio",
+            "location": "Parque La Carolina, Quito, Ecuador"
+          },
+          {
+            "id": 3,
+            "name": "C · Distribución",
+            "location": "Plaza Grande, Quito, Ecuador"
+          }
+        ],
+        "legs": [
+          {
+            "source_id": 1,
+            "target_id": 3,
+            "minutes": 18
+          }
+        ]
+      }
+    }
+  }
+}

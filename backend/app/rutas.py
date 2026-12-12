@@ -5,7 +5,8 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from .base_datos import BASE, connection
 from .validaciones import ClientInput, DeviceInput, EvaluationInput, CloseInput
-from .servicios import get_device, event, evaluate, close_component
+from .fase4 import attribute_state, record_receipt
+from .servicios import get_device, event, evaluate, close_component, start_treatment
 from .almacen_evidencias import save_evidence, delete_evidence
 
 router = APIRouter(prefix='/api')
@@ -58,6 +59,7 @@ def create_device(data: DeviceInput, request: Request):
             raise HTTPException(409, 'No hay capacidad en el centro de recepción.')
         code = 'RAEE-' + uuid.uuid4().hex[:8].upper()
         cur = db.execute('INSERT INTO devices (code, model, category, client_id, notes,center_id,location) VALUES (?, ?, ?, ?, ?,?,?)', (code, data.model, data.category, data.client_id, data.notes, center['id'], center['name']))
+        record_receipt(db, cur.lastrowid, request.state.user['id'], 'DIRECTA')
         event(db, cur.lastrowid, 'Recepción', 'Equipo recibido en Showroom. ' + data.notes, request.state.user['name'])
         return dict(get_device(db, cur.lastrowid))
 
@@ -70,6 +72,14 @@ def detail(device_id: int):
             device[key] = [dict(r) for r in db.execute(f'SELECT * FROM {table} WHERE device_id=? ORDER BY id', (device_id,))]
         evaluation = db.execute('SELECT * FROM evaluations WHERE device_id=?', (device_id,)).fetchone()
         device['evaluation'] = dict(evaluation) if evaluation else None
+        receipt = db.execute('''SELECT r.*,c.name AS center_name,u.name AS responsible
+            FROM receipts r LEFT JOIN centers c ON c.id=r.center_id
+            LEFT JOIN users u ON u.id=r.received_by WHERE r.device_id=?''', (device_id,)).fetchone()
+        device['receipt'] = dict(receipt) if receipt else None
+        device['state_history'] = [dict(row) for row in db.execute('''
+            SELECT h.*,u.name AS responsible FROM device_state_history h
+            LEFT JOIN users u ON u.id=h.responsible_id WHERE h.device_id=? ORDER BY h.id
+        ''', (device_id,))]
         return device
 
 
@@ -101,6 +111,7 @@ def send_to_workshop(device_id: int, request: Request):
         if get_device(db, device_id)['status'] != 'RECEPCIONADO':
             raise HTTPException(409, 'El equipo ya fue enviado al taller.')
         db.execute("UPDATE devices SET status='EN_EVALUACION', location='Taller' WHERE id=?", (device_id,))
+        attribute_state(db, device_id, request.state.user['id'])
         event(db, device_id, 'Traslado al taller', 'Showroom → Taller. Pendiente de diagnóstico.', request.state.user['name'])
     return {'message': 'Equipo enviado al taller.'}
 
@@ -112,8 +123,17 @@ def create_evaluation(device_id: int, data: EvaluationInput, request: Request):
         if get_device(db, device_id)['active_transfer_id']:
             raise HTTPException(409, 'Confirma o cancela la transferencia pendiente antes del diagnóstico.')
         data.technician = request.state.user['name']
-        evaluate(db, device_id, data)
+        evaluate(db, device_id, data, request.state.user['id'])
     return {'message': 'Diagnóstico y componentes registrados.'}
+
+
+@router.post('/devices/{device_id}/treatment')
+def begin_treatment(device_id: int, request: Request):
+    with connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        user = request.state.user
+        start_treatment(db, device_id, user['id'], user['name'])
+    return {'message': 'Tratamiento iniciado.'}
 
 
 @router.get('/components')
@@ -127,7 +147,7 @@ def close(component_id: int, data: CloseInput, request: Request):
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')
         data.responsible = request.state.user['name']
-        close_component(db, component_id, data)
+        close_component(db, component_id, data, request.state.user['id'])
     return {'message': 'Destino confirmado.'}
 
 

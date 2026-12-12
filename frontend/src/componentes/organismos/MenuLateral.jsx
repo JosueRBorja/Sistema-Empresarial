@@ -4,6 +4,7 @@ import {
   Wrench,
   Boxes,
   Route,
+  Network,
   Users,
   Recycle,
   ShoppingBag,
@@ -24,7 +25,7 @@ const links = [
   ["trace", "Trazabilidad", Route],
   ["clients", "Clientes y remitentes", Users],
   ["users", "Usuarios y permisos", ShieldCheck],
-  ["network", "Centros y traslados", Route],
+  ["network", "Centros y traslados", Network],
 ];
 
 export default function Sidebar({ page, onNavigate, user }) {
@@ -59,7 +60,7 @@ export default function Sidebar({ page, onNavigate, user }) {
               aria-current={page === id ? "page" : undefined}
               onClick={() => onNavigate(id)}
             >
-              <Icon size={19} />
+              <Icon size={19} aria-hidden="true" />
               <span>{label}</span>
               {page === id && <span className="nav-dot" />}
             </button>

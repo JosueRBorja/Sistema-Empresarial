@@ -9,6 +9,10 @@ import "@fontsource/inter/latin-500.css";
 import "./tema-galeria.css";
 import "./tema-tecnologia.css";
 import "./tema-uide.css";
+import "./experiencia-tienda.css";
+import "./experiencia-operativa.css";
+import "./acciones-y-catalogo.css";
+import "./inicio-empresa.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
